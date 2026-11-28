@@ -158,6 +158,17 @@ TEMPLATE = r"""<!doctype html>
     content: ""; display: block; width: 34mm; height: .35mm;
     background: #d3ac72; margin-top: 3mm; opacity: .8;
   }
+  .cover .level {
+    display: inline-block;
+    margin-top: 4mm;
+    padding: 1.5mm 3mm;
+    border: .35mm solid #d3ac72;
+    color: #e8cfa0;
+    font-size: 7.2pt;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
   .cover h1 {
     color: #f4ead7; font-size: 92pt; line-height: .82;
     letter-spacing: -.045em; margin: 9mm 0 3mm;
@@ -294,6 +305,7 @@ TEMPLATE = r"""<!doctype html>
   <div class="shade"></div>
   <div class="content">
     <div class="kicker">БЛОК · ПРОГРАММИРОВАНИЕ</div>
+    <div class="level">Продвинутый уровень</div>
     <h1>РХЦ-7</h1>
     <div class="sub">Архитектура, данные,<br>механики</div>
     <div class="tiny" style="color:#cdbb9f;max-width:92mm;font-size:8pt;line-height:1.55;">
@@ -736,7 +748,7 @@ foreach (var d in report.validSpecimens)
 
 <!-- 08 VERIFICATION -->
 <section class="page">
-  <div class="eyebrow">Сдача</div>
+  <div class="eyebrow">Сдача · Продвинутый уровень</div>
   <h1>Что проверено</h1>
   <p class="lead">Основная смена, демо данных и ошибочный конфиг собираются из одного кода. Ниже — фактическое состояние проекта.</p>
 
@@ -754,6 +766,7 @@ foreach (var d in report.validSpecimens)
     <div class="repo">
       <div class="line"><b>github.com/MakarVi111/RHC7</b></div>
       <div class="line">ветка: <b>prep-game-final</b></div>
+      <div class="line">уровень: <b>Продвинутый</b></div>
       <div class="line">Unity: <b>6000.0.76f1</b> · URP</div>
       <div class="line">сцена: <b>Assets/Scenes/RHC7_PrepGame.unity</b></div>
       <div class="line">запуск: открыть проект → Play</div>
@@ -844,9 +857,23 @@ def print_pdf(html_path: Path, pdf_path: Path):
         )
 
 
+def apply_pdf_metadata(path):
+    doc = fitz.open(path)
+    meta = doc.metadata
+    meta["author"] = "Команда 53842"
+    meta["title"] = "РХЦ-7 · Программирование · Продвинутый уровень"
+    meta["subject"] = "РХЦ-7 · Продвинутый уровень · блок «Программирование»"
+    doc.set_metadata(meta)
+    tmp = str(path) + ".tmp"
+    doc.save(tmp, garbage=4, deflate=True)
+    doc.close()
+    shutil.move(tmp, path)
+
+
 def write_repo_file():
     text = """РХЦ-7 · Музейная препарация
 Команда: 53842
+Уровень: Продвинутый
 Репозиторий: https://github.com/MakarVi111/RHC7
 Ветка: prep-game-final
 Кодовая база: f506d26 (ветка prep-game-final)
@@ -871,7 +898,7 @@ Unity: 6000.0.76f1 (Unity 6.0.76f1), URP
 def write_submission_manifest():
     SUBMISSION.mkdir(exist_ok=True)
     text = """РХЦ-7 · Музейная препарация
-Команда 53842 · 2026
+Команда 53842 · Продвинутый уровень · 2026
 
 Состав папки:
 - РХЦ-7_53842_Артбук.pdf — артбук команды.
@@ -890,6 +917,7 @@ def main():
     html_path = build_html()
     pdf_program = DOCS / "РХЦ-7_53842_Программирование.pdf"
     print_pdf(html_path, pdf_program)
+    apply_pdf_metadata(pdf_program)
     shutil.copyfile(pdf_program, DOCS / "Архитектура.pdf")
     shutil.copyfile(pdf_program, ROOT / "РХЦ-7_53842_Программирование.pdf")
     shutil.copyfile(pdf_program, ROOT / "Архитектура.pdf")
