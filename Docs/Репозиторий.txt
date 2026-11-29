@@ -3,7 +3,7 @@
 Уровень: Продвинутый
 Репозиторий: https://github.com/MakarVi111/RHC7
 Ветка: prep-game-final
-Версия: rhc7-submission-53842 (коммит 12fd172)
+Версия: rhc7-submission-53842
 Unity: 6000.0.76f1 (Unity 6.0.76f1), URP
 Основная сцена: Assets/Scenes/RHC7_PrepGame.unity
 Демо данных: Assets/Scenes/RHC7_DataDemo.unity
