@@ -45,23 +45,23 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BoneSmoothness: 0.28
+    - _BoneSmoothness: 0.14
     - _ClaySmoothness: 0.15
     - _CleanBoneBlend: 0.94
     - _CrustSmoothness: 0.08
     - _DebugMode: 0
-    - _DetailScale: 220
+    - _DetailScale: 300
     - _DirtNormalStrength: 0
-    - _DustOpacity: 0.55
-    - _DustSmoothness: 0.04
-    - _ProceduralDirtBump: 0.15
+    - _DustOpacity: 0.45
+    - _DustSmoothness: 0.03
+    - _ProceduralDirtBump: 0.24
     m_Colors:
-    - _ClayColor: {r: 0.25, g: 0.16, b: 0.09, a: 1}
-    - _CleanBoneColor: {r: 0.78, g: 0.74, b: 0.63, a: 1}
+    - _ClayColor: {r: 0.34, g: 0.27, b: 0.19, a: 1}
+    - _CleanBoneColor: {r: 0.7, g: 0.66, b: 0.57, a: 1}
     - _CrackColor: {r: 0.03, g: 0.018, b: 0.01, a: 1}
-    - _CrustColor: {r: 0.12, g: 0.11, b: 0.085, a: 1}
-    - _DustColor: {r: 0.38, g: 0.35, b: 0.29, a: 1}
-    - _FleckColor: {r: 0.54999995, g: 0.5, b: 0.39999998, a: 1}
-    - _WearColor: {r: 0.27999997, g: 0.16999996, b: 0.089999996, a: 1}
+    - _CrustColor: {r: 0.16, g: 0.13, b: 0.1, a: 1}
+    - _DustColor: {r: 0.4, g: 0.36, b: 0.3, a: 1}
+    - _FleckColor: {r: 0.46, g: 0.42, b: 0.35, a: 1}
+    - _WearColor: {r: 0.32, g: 0.25, b: 0.17, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
