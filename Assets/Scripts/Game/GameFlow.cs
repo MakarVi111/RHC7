@@ -1255,7 +1255,7 @@ public class GameFlow : MonoBehaviour
 
         if (!final)
         {
-            GUILayout.Label("ЗАКЛЮЧЕНИЕ ХРАНИТЕЛЯ", summaryTitleStyle);
+            GUILayout.Label("СТАТИСТИКА ЗА ДЕНЬ", summaryTitleStyle);
             GUILayout.Label("ДЕНЬ " + currentDay + " · СМЕНА ЗАВЕРШЕНА", bookSmallStyle);
             GUILayout.Space(14f * s);
             GUILayout.Label("Принято костей: " + daySolved + " из " + dayPlan.Count +
@@ -1279,8 +1279,6 @@ public class GameFlow : MonoBehaviour
                 GUILayout.Label("ОСНОВНОЕ ПРОХОЖДЕНИЕ ЗАВЕРШЕНО · ОСТАЛОСЬ " +
                                 (totalBones - solved) + " КОСТИ", summaryAccentStyle);
             }
-            GUILayout.Space(12f * s);
-            GUILayout.Label("Хранитель: ______________________", summarySmallStyle);
             GUILayout.FlexibleSpace();
             string button = solved >= totalBones
                 ? "ИТОГОВОЕ ЗАКЛЮЧЕНИЕ"
@@ -1306,9 +1304,6 @@ public class GameFlow : MonoBehaviour
             GUILayout.Label(FinalRank(allAverage, allWrongAttempts), summaryAccentStyle);
             GUILayout.Space(20f * s);
             GUILayout.Label("Коллекция передана в фонд. Смена закрыта.", summaryBodyStyle);
-            GUILayout.Space(12f * s);
-            GUILayout.Label("Хранитель: ______________________", summarySmallStyle);
-            GUILayout.Label("ПЕЧАТЬ РХЦ-7 · ПРИНЯТО", summaryAccentStyle);
             GUILayout.FlexibleSpace();
             GUI.backgroundColor = new Color(0.55f, 0.18f, 0.08f);
             if (GUILayout.Button("НАЧАТЬ ЗАНОВО", summaryActionStyle, GUILayout.Height(54f * s)))

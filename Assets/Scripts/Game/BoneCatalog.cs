@@ -64,7 +64,7 @@ public static class BoneCatalog
             "ПОДВЗДОШНАЯ\nПРАВАЯ · ТИРАННОЗАВР", true, false, false, new Vector3(8f, 180f, 0f)),
         Page("trex_femur_l", BoneChapter.Trex, "Бедренная кость — левая",
             "Левая бедренная кость — самая крупная кость задней конечности. Выраженные головка и мыщелки выдавали мощную мускулатуру.",
-            "БЕДРЕННАЯ\nЛЕВАЯ · ТИРАННОЗАВР", true, false, false, new Vector3(8f, 90f, 0f)),
+            "БЕДРЕННАЯ\nЛЕВАЯ · ТИРАННОЗАВР", true, false, false, new Vector3(8f, 180f, 0f)),
         Page("trex_femur_r", BoneChapter.Trex, "Бедренная кость — правая",
             "Правая бедренная кость. Парная кость задней конечности; сравните её с левой страницей.",
             "БЕДРЕННАЯ\nПРАВАЯ · ТИРАННОЗАВР", true, false, false, new Vector3(8f, 180f, 0f)),
