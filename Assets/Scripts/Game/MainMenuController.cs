@@ -294,6 +294,17 @@ namespace RHC7
             backdropImage.raycastTarget = false;
             backdropImage.type = Image.Type.Simple;
 
+            var titleScrim = CreateRect("TitleScrim", root);
+            titleScrim.anchorMin = new Vector2(0f, 1f);
+            titleScrim.anchorMax = new Vector2(0f, 1f);
+            titleScrim.pivot = new Vector2(0f, 1f);
+            titleScrim.sizeDelta = new Vector2(790f, 440f);
+            titleScrim.anchoredPosition = Vector2.zero;
+            var titleScrimImage = titleScrim.gameObject.AddComponent<Image>();
+            titleScrimImage.sprite = CreateGradientSprite();
+            titleScrimImage.color = new Color(1f, 1f, 1f, 0.9f);
+            titleScrimImage.raycastTarget = false;
+
             var left = CreateRect("LeftColumn", root);
             left.anchorMin = new Vector2(0f, 0f);
             left.anchorMax = new Vector2(0f, 1f);
@@ -1186,7 +1197,7 @@ namespace RHC7
                     float ny = (float)y / (size - 1);
                     float left = Mathf.Clamp01(1f - nx / 0.64f);
                     float bottom = Mathf.Clamp01(1f - ny / 0.36f);
-                    float alpha = 0.92f * Mathf.Pow(left, 1.25f) + 0.16f * Mathf.Pow(bottom, 1.4f) + 0.05f;
+                    float alpha = 0.58f * Mathf.Pow(left, 1.25f) + 0.10f * Mathf.Pow(bottom, 1.4f) + 0.03f;
                     alpha = Mathf.Clamp01(alpha);
                     pixels[y * size + x] = new Color32(18, 20, 18, (byte)(alpha * 255f));
                 }

@@ -104,7 +104,7 @@
 
 Источники PBR-текстур: `Assets/Textures/PBR/README.md`.
 
-Фон за окнами: фрагмент фотографии «An evening street view downtown… Amsterdam» © Fons Heijnsbroek, CC0, via Wikimedia Commons; кадрировано и тонировано.
+Фон за окнами: процедурная 3D-улица с домами напротив окон, без фото-текстур.
 
 ## Data-driven уровни и демо
 
