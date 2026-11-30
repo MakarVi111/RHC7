@@ -145981,8 +145981,8 @@ MonoBehaviour:
   crateViewPosition: {x: 2.05, y: 2.25, z: -0.62}
   crateViewTarget: {x: 2.3, y: 0.5, z: 0.4}
   crateViewFov: 50
-  prepViewPosition: {x: 0.24, y: 1.55, z: -0.35}
-  prepViewTarget: {x: 0.24, y: 1.1, z: 0.88}
+  prepViewPosition: {x: 0, y: 1.72, z: -1.65}
+  prepViewTarget: {x: 0, y: 1.02, z: 0}
   prepViewFov: 52
   finishedViewPosition: {x: -2.3, y: 2.95, z: -0.75}
   finishedViewTarget: {x: -2.3, y: 0.28, z: 0.42}

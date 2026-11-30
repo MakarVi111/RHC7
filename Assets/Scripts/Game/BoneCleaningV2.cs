@@ -247,7 +247,7 @@ public class BoneCleaningV2 : MonoBehaviour
             if (Physics.Raycast(ray, out RaycastHit blocker, Mathf.Max(0f, dist - 0.002f),
                                 ~0, QueryTriggerInteraction.Ignore) &&
                 blocker.collider != null &&
-                !blocker.collider.transform.IsChildOf(targetRenderer.transform))
+                !SameBoneCollider(blocker.collider.transform))
             {
                 return false;
             }
@@ -261,7 +261,7 @@ public class BoneCleaningV2 : MonoBehaviour
         // Fallback for a mesh without a usable BVH: use the collider hit as-is.
         if (!Physics.Raycast(ray, out RaycastHit hit, maxDistance) ||
             hit.collider == null || targetRenderer == null ||
-            !hit.collider.transform.IsChildOf(targetRenderer.transform))
+            !SameBoneCollider(hit.collider.transform))
             return false;
 
         point = hit.point;
@@ -270,6 +270,20 @@ public class BoneCleaningV2 : MonoBehaviour
         surfaceCacheNormal = normal;
         surfaceCacheValid = true;
         return true;
+    }
+
+    /// <summary>
+    /// The pick collider may sit on the bone root while the renderer lives on
+    /// a scaled visual child. Allow both directions of that hierarchy; any
+    /// other collider (table, pad, tray) remains a blocker.
+    /// </summary>
+    bool SameBoneCollider(Transform colliderTransform)
+    {
+        if (targetRenderer == null || colliderTransform == null) return false;
+        Transform target = targetRenderer.transform;
+        return colliderTransform == target ||
+               colliderTransform.IsChildOf(target) ||
+               target.IsChildOf(colliderTransform);
     }
 
     void BuildSurfaceBvh(Mesh mesh)

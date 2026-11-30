@@ -50,9 +50,9 @@ public class GameFlow : MonoBehaviour
     public Vector3 crateViewTarget = new Vector3(2.30f, 0.50f, 0.40f);
     public float crateViewFov = 50f;
 
-    public Vector3 prepViewPosition = new Vector3(0.24f, 1.55f, -0.35f);
-    public Vector3 prepViewTarget = new Vector3(0.24f, 1.10f, 0.88f);
-    public float prepViewFov = 50f;
+    public Vector3 prepViewPosition = new Vector3(0f, 1.72f, -1.65f);
+    public Vector3 prepViewTarget = new Vector3(0f, 1.02f, 0f);
+    public float prepViewFov = 52f;
     public Vector3 finishedViewPosition = new Vector3(-1.55f, 2.30f, -0.42f);
     public Vector3 finishedViewTarget = new Vector3(-2.28f, 0.42f, 0.42f);
     public float finishedViewFov = 50f;
@@ -514,10 +514,15 @@ public class GameFlow : MonoBehaviour
         bone.transform.rotation = prepRot;
 
         Bounds b = bone.WorldBounds();
-        float padTop = prepPad != null
-            ? prepPad.GetComponentInChildren<Renderer>().bounds.max.y
-            : 0.945f;
-        Vector3 padCenter = prepPad != null ? prepPad.position : Vector3.zero;
+        Bounds padBounds = new Bounds(
+            prepPad != null ? prepPad.position : Vector3.zero, Vector3.one * 0.2f);
+        if (prepPad != null)
+        {
+            var padRenderer = prepPad.GetComponentInChildren<Renderer>();
+            if (padRenderer != null) padBounds = padRenderer.bounds;
+        }
+        float padTop = padBounds.max.y;
+        Vector3 padCenter = padBounds.center;
         Vector3 targetPos = bone.transform.position + new Vector3(
             padCenter.x - b.center.x,
             padTop - b.min.y,
