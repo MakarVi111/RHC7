@@ -67,19 +67,14 @@ namespace RHC7
         private TextMeshProUGUI _splashTitle;
         private TextMeshProUGUI _splashSubtitle;
         private TextMeshProUGUI _splashLab;
-        private TextMeshProUGUI _splashStatus;
+        private TextMeshProUGUI _splashMeta;
         private TextMeshProUGUI _splashSkip;
-        private TextMeshProUGUI _splashMetaLeft;
-        private TextMeshProUGUI _splashMetaRight;
-        private TextMeshProUGUI _splashBigSeven;
         private Image _splashLine;
-        private Image _splashProgressFill;
         private Image _splashSweep;
         private Image _splashFlicker;
         private RawImage _splashGrain;
         private RectTransform _splashTopBar;
         private RectTransform _splashBottomBar;
-        private RectTransform _splashSpine;
         private Vector2 _splashOverlineBase;
         private Vector2 _splashTitleBase;
         private Vector2 _splashSubtitleBase;
@@ -221,56 +216,34 @@ namespace RHC7
             for (int i = 0; i < samples; i++)
             {
                 float t = (float)i / rate;
-                float master = Mathf.Clamp01(t / 0.08f) * Mathf.Clamp01((length - t) / 0.65f);
+                float master = Mathf.Clamp01(t / 0.25f) * Mathf.Clamp01((length - t) / 0.85f);
 
-                float drone = Mathf.Sin(2f * Mathf.PI * 41f * t) * 0.050f
-                    + Mathf.Sin(2f * Mathf.PI * 82f * t) * 0.018f
-                    + Mathf.Sin(2f * Mathf.PI * 20.5f * t) * 0.022f;
-
-                float clatter = 0f;
-                if (t < 0.95f)
-                {
-                    float pulse = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(2f * Mathf.PI * 24f * t)), 6f);
-                    float noise = Mathf.PerlinNoise(i * 0.017f, 1.7f) * 2f - 1f;
-                    clatter = noise * pulse * 0.11f * (1f - t / 0.95f);
-                }
+                float padEnv = Mathf.Clamp01(t / 0.85f) * Mathf.Clamp01((5.55f - t) / 0.85f);
+                float pad = (Mathf.Sin(2f * Mathf.PI * 110.00f * t) * 0.030f
+                    + Mathf.Sin(2f * Mathf.PI * 130.81f * t) * 0.022f
+                    + Mathf.Sin(2f * Mathf.PI * 164.81f * t) * 0.018f) * padEnv;
+                float drone = Mathf.Sin(2f * Mathf.PI * 41f * t) * 0.035f * padEnv;
 
                 float impact = 0f;
-                float impactT = t - 0.82f;
+                float impactT = t - 0.88f;
                 if (impactT > 0f)
                 {
-                    float env = Mathf.Exp(-impactT * 4.2f);
-                    float freq = Mathf.Lerp(62f, 30f, Mathf.Clamp01(impactT / 1.2f));
-                    impact = (Mathf.Sin(2f * Mathf.PI * freq * impactT) * 0.55f
-                        + Mathf.Sin(2f * Mathf.PI * freq * 2f * impactT) * 0.18f) * env * 0.34f;
+                    float env = Mathf.Exp(-impactT * 3.6f);
+                    float freq = Mathf.Lerp(58f, 34f, Mathf.Clamp01(impactT / 1.4f));
+                    impact = (Mathf.Sin(2f * Mathf.PI * freq * impactT) * 0.32f
+                        + Mathf.Sin(2f * Mathf.PI * freq * 2f * impactT) * 0.10f) * env * 0.55f;
                 }
 
-                float paper = 0f;
-                float paperT = t - 1.25f;
-                if (paperT > 0f && paperT < 0.42f)
+                float shimmer = 0f;
+                float shimmerT = t - 1.28f;
+                if (shimmerT > 0f)
                 {
-                    float env = Mathf.Sin(Mathf.Clamp01(paperT / 0.42f) * Mathf.PI);
-                    float noise = Mathf.PerlinNoise(i * 0.031f, 4.1f) * 2f - 1f;
-                    paper = noise * env * 0.07f;
+                    float env = Mathf.Exp(-shimmerT * 5.5f);
+                    shimmer = (Mathf.Sin(2f * Mathf.PI * 1760f * shimmerT) * 0.018f
+                        + Mathf.Sin(2f * Mathf.PI * 2637f * shimmerT) * 0.012f) * env;
                 }
 
-                float tick = 0f;
-                float tickT = t - 1.95f;
-                if (tickT > 0f)
-                {
-                    float env = Mathf.Exp(-tickT * 18f);
-                    tick = (Mathf.Sin(2f * Mathf.PI * 1760f * tickT) * 0.11f
-                        + Mathf.Sin(2f * Mathf.PI * 2630f * tickT) * 0.07f) * env;
-                }
-
-                float riser = 0f;
-                if (t > 4.30f && t < 5.25f)
-                {
-                    float u = (t - 4.30f) / 0.95f;
-                    riser = Mathf.Sin(2f * Mathf.PI * (90f + u * 90f) * t) * u * u * 0.055f;
-                }
-
-                data[i] = Mathf.Clamp((drone + clatter + impact + paper + tick + riser) * master, -0.9f, 0.9f);
+                data[i] = Mathf.Clamp((pad + drone + impact + shimmer) * master, -0.85f, 0.85f);
             }
             var clip = AudioClip.Create("RHC7_SplashScore", samples, 1, rate, false);
             clip.SetData(data, 0);
@@ -568,15 +541,15 @@ namespace RHC7
             var dim = CreateRect("SplashDim", root);
             Stretch(dim);
             var dimImage = dim.gameObject.AddComponent<Image>();
-            dimImage.color = new Color(0.008f, 0.012f, 0.010f, 0.28f);
+            dimImage.color = new Color(0.008f, 0.012f, 0.010f, 0.30f);
             dimImage.raycastTarget = true;
 
-            var leftScrimRect = CreateRect("SplashLeftScrim", root);
-            Stretch(leftScrimRect);
-            var leftScrim = leftScrimRect.gameObject.AddComponent<Image>();
-            leftScrim.sprite = CreateGradientSprite();
-            leftScrim.color = new Color(1f, 1f, 1f, 0.60f);
-            leftScrim.raycastTarget = false;
+            var scrim = CreateRect("SplashCenterScrim", root);
+            Stretch(scrim);
+            var scrimImage = scrim.gameObject.AddComponent<Image>();
+            scrimImage.sprite = CreateCenterScrimSprite();
+            scrimImage.color = new Color(0f, 0f, 0f, 0.72f);
+            scrimImage.raycastTarget = false;
 
             var vignette = CreateRect("SplashVignette", root);
             Stretch(vignette);
@@ -592,7 +565,7 @@ namespace RHC7
             _splashTopBar.sizeDelta = new Vector2(0f, 0f);
             _splashTopBar.anchoredPosition = Vector2.zero;
             var topImage = _splashTopBar.gameObject.AddComponent<Image>();
-            topImage.color = new Color(0f, 0f, 0f, 0.90f);
+            topImage.color = new Color(0f, 0f, 0f, 0.92f);
             topImage.raycastTarget = false;
 
             _splashBottomBar = CreateRect("SplashBottomBar", root);
@@ -602,156 +575,81 @@ namespace RHC7
             _splashBottomBar.sizeDelta = new Vector2(0f, 0f);
             _splashBottomBar.anchoredPosition = Vector2.zero;
             var bottomImage = _splashBottomBar.gameObject.AddComponent<Image>();
-            bottomImage.color = new Color(0f, 0f, 0f, 0.90f);
+            bottomImage.color = new Color(0f, 0f, 0f, 0.92f);
             bottomImage.raycastTarget = false;
 
-            _splashMetaLeft = CreateText(root, "SplashMetaLeft", "РХЦ · АРХИВНЫЙ СЕКТОР", ResolveFont(smallFont), 12f, Muted, TextAlignmentOptions.Left);
-            var metaLeftRect = _splashMetaLeft.rectTransform;
-            metaLeftRect.anchorMin = new Vector2(0f, 1f);
-            metaLeftRect.anchorMax = new Vector2(0f, 1f);
-            metaLeftRect.pivot = new Vector2(0f, 1f);
-            metaLeftRect.sizeDelta = new Vector2(900f, 28f);
-            metaLeftRect.anchoredPosition = new Vector2(48f, -28f);
-            _splashMetaLeft.characterSpacing = 4f;
+            _splashOverline = CreateText(root, "SplashOverline", "МУЗЕЙНАЯ ПРЕПАРАЦИЯ", ResolveFont(smallFont), 17f, new Color(0.82f, 0.66f, 0.38f, 1f), TextAlignmentOptions.Center);
+            Centre(_splashOverline.rectTransform, new Vector2(900f, 30f), new Vector2(0f, 255f));
+            _splashOverline.characterSpacing = 10f;
+            var overlineShadow = _splashOverline.gameObject.AddComponent<Shadow>();
+            overlineShadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+            overlineShadow.effectDistance = new Vector2(2f, -2f);
+            _splashOverlineBase = _splashOverline.rectTransform.anchoredPosition;
 
-            _splashMetaRight = CreateText(root, "SplashMetaRight", "ОПИСЬ 1934 · ЕД. ХР. 001", ResolveFont(smallFont), 12f, Muted, TextAlignmentOptions.Right);
-            var metaRightRect = _splashMetaRight.rectTransform;
-            metaRightRect.anchorMin = new Vector2(1f, 1f);
-            metaRightRect.anchorMax = new Vector2(1f, 1f);
-            metaRightRect.pivot = new Vector2(1f, 1f);
-            metaRightRect.sizeDelta = new Vector2(700f, 28f);
-            metaRightRect.anchoredPosition = new Vector2(-48f, -28f);
-            _splashMetaRight.characterSpacing = 4f;
-
-            _splashSpine = CreateRect("SplashSpine", root);
-            _splashSpine.anchorMin = new Vector2(0.5f, 0.5f);
-            _splashSpine.anchorMax = new Vector2(0.5f, 0.5f);
-            _splashSpine.pivot = new Vector2(0.5f, 0.5f);
-            _splashSpine.sizeDelta = new Vector2(2f, 520f);
-            _splashSpine.anchoredPosition = new Vector2(-820f, 95f);
-            var spineImage = _splashSpine.gameObject.AddComponent<Image>();
-            spineImage.color = new Color(Brass.r, Brass.g, Brass.b, 0.38f);
-            spineImage.raycastTarget = false;
-            _splashSpine.localScale = new Vector3(1f, 0f, 1f);
-
-            _splashBigSeven = CreateText(root, "SplashSeven", "7", ResolveFont(titleFont), 460f, new Color(Brass.r, Brass.g, Brass.b, 0.09f), TextAlignmentOptions.Center);
-            Centre(_splashBigSeven.rectTransform, new Vector2(460f, 560f), new Vector2(620f, 80f));
-            _splashBigSeven.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -8f);
-            _splashBigSeven.rectTransform.localScale = Vector3.one * 1.16f;
-
-            var sweepRect = CreateRect("SplashSweep", root);
-            Centre(sweepRect, new Vector2(260f, 1000f), new Vector2(-1250f, 80f));
-            sweepRect.localRotation = Quaternion.Euler(0f, 0f, -14f);
-            _splashSweep = sweepRect.gameObject.AddComponent<Image>();
-            _splashSweep.sprite = CreateSweepSprite();
-            _splashSweep.color = new Color(1f, 0.92f, 0.72f, 0f);
-            _splashSweep.raycastTarget = false;
-
-            _splashOverline = CreateText(root, "SplashOverline", "АРХИВНЫЙ ФОНД · 1934", ResolveFont(smallFont), 16f, Brass, TextAlignmentOptions.Left);
-            var overlineRect = _splashOverline.rectTransform;
-            overlineRect.anchorMin = new Vector2(0.5f, 0.5f);
-            overlineRect.anchorMax = new Vector2(0.5f, 0.5f);
-            overlineRect.pivot = new Vector2(0f, 0.5f);
-            overlineRect.sizeDelta = new Vector2(820f, 32f);
-            overlineRect.anchoredPosition = new Vector2(-760f, 250f);
-            _splashOverline.characterSpacing = 9f;
-            _splashOverlineBase = overlineRect.anchoredPosition;
-
-            _splashTitle = CreateText(root, "SplashTitle", "РХЦ-7", ResolveFont(titleFont), 180f, Cream, TextAlignmentOptions.Left);
-            var titleRect = _splashTitle.rectTransform;
-            titleRect.anchorMin = new Vector2(0.5f, 0.5f);
-            titleRect.anchorMax = new Vector2(0.5f, 0.5f);
-            titleRect.pivot = new Vector2(0f, 0.5f);
-            titleRect.sizeDelta = new Vector2(900f, 230f);
-            titleRect.anchoredPosition = new Vector2(-760f, 95f);
-            _splashTitle.characterSpacing = 6f;
+            _splashTitle = CreateText(root, "SplashTitle", "РХЦ-7", ResolveFont(titleFont), 150f, Cream, TextAlignmentOptions.Center);
+            Centre(_splashTitle.rectTransform, new Vector2(1000f, 190f), new Vector2(0f, 90f));
+            _splashTitle.characterSpacing = 4f;
             var titleShadow = _splashTitle.gameObject.AddComponent<Shadow>();
-            titleShadow.effectColor = new Color(0f, 0f, 0f, 0.62f);
-            titleShadow.effectDistance = new Vector2(4f, -4f);
-            _splashTitleBase = titleRect.anchoredPosition;
-
-            _splashSubtitle = CreateText(root, "SplashSubtitle", "РЕСТАВРАЦИОННЫЙ\nХРАНИТЕЛЬНЫЙ ЦЕНТР № 7", ResolveFont(smallFont), 28f, Cream, TextAlignmentOptions.Left);
-            var subtitleRect = _splashSubtitle.rectTransform;
-            subtitleRect.anchorMin = new Vector2(0.5f, 0.5f);
-            subtitleRect.anchorMax = new Vector2(0.5f, 0.5f);
-            subtitleRect.pivot = new Vector2(0f, 0.5f);
-            subtitleRect.sizeDelta = new Vector2(820f, 100f);
-            subtitleRect.anchoredPosition = new Vector2(-760f, -70f);
-            _splashSubtitle.characterSpacing = 5f;
-            _splashSubtitle.lineSpacing = -12f;
-            var subtitleShadow = _splashSubtitle.gameObject.AddComponent<Shadow>();
-            subtitleShadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
-            subtitleShadow.effectDistance = new Vector2(2f, -2f);
-            _splashSubtitleBase = subtitleRect.anchoredPosition;
+            titleShadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
+            titleShadow.effectDistance = new Vector2(3f, -3f);
+            _splashTitleBase = _splashTitle.rectTransform.anchoredPosition;
 
             var rule = CreateRect("SplashRule", root);
-            rule.anchorMin = new Vector2(0.5f, 0.5f);
-            rule.anchorMax = new Vector2(0.5f, 0.5f);
-            rule.pivot = new Vector2(0f, 0.5f);
-            rule.sizeDelta = new Vector2(520f, 2f);
-            rule.anchoredPosition = new Vector2(-760f, -150f);
+            Centre(rule, new Vector2(420f, 2f), new Vector2(0f, -30f));
             var ruleImage = rule.gameObject.AddComponent<Image>();
             ruleImage.color = Brass;
             ruleImage.raycastTarget = false;
             _splashLine = ruleImage;
             _splashLine.rectTransform.localScale = new Vector3(0f, 1f, 1f);
 
-            _splashLab = CreateText(root, "SplashLab", "ЛАБОРАТОРИЯ ПРЕПАРАЦИИ · ОСНОВАНА В 1934", ResolveFont(smallFont), 16f, Muted, TextAlignmentOptions.Left);
-            var labRect = _splashLab.rectTransform;
-            labRect.anchorMin = new Vector2(0.5f, 0.5f);
-            labRect.anchorMax = new Vector2(0.5f, 0.5f);
-            labRect.pivot = new Vector2(0f, 0.5f);
-            labRect.sizeDelta = new Vector2(820f, 28f);
-            labRect.anchoredPosition = new Vector2(-760f, -185f);
+            _splashSubtitle = CreateText(root, "SplashSubtitle", "РЕСТАВРАЦИОННЫЙ\nХРАНИТЕЛЬНЫЙ ЦЕНТР № 7", ResolveFont(bodyFont), 26f, Cream, TextAlignmentOptions.Center);
+            Centre(_splashSubtitle.rectTransform, new Vector2(900f, 80f), new Vector2(0f, -80f));
+            _splashSubtitle.characterSpacing = 5f;
+            _splashSubtitle.lineSpacing = -8f;
+            var subtitleShadow = _splashSubtitle.gameObject.AddComponent<Shadow>();
+            subtitleShadow.effectColor = new Color(0f, 0f, 0f, 0.60f);
+            subtitleShadow.effectDistance = new Vector2(2f, -2f);
+            _splashSubtitleBase = _splashSubtitle.rectTransform.anchoredPosition;
+
+            _splashLab = CreateText(root, "SplashLab", "ЛАБОРАТОРИЯ ПРЕПАРАЦИИ · 1934", ResolveFont(smallFont), 15f, new Color(0.72f, 0.66f, 0.52f, 1f), TextAlignmentOptions.Center);
+            Centre(_splashLab.rectTransform, new Vector2(900f, 28f), new Vector2(0f, -165f));
             _splashLab.characterSpacing = 3f;
             var labShadow = _splashLab.gameObject.AddComponent<Shadow>();
-            labShadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
-            labShadow.effectDistance = new Vector2(1f, -1f);
-            _splashLabBase = labRect.anchoredPosition;
+            labShadow.effectColor = new Color(0f, 0f, 0f, 0.60f);
+            labShadow.effectDistance = new Vector2(2f, -2f);
+            _splashLabBase = _splashLab.rectTransform.anchoredPosition;
 
-            _splashStatus = CreateText(root, "SplashStatus", "АРХИВ ОТКРЫТ · 1934", ResolveFont(smallFont), 13f, Cream, TextAlignmentOptions.Left);
-            var statusRect = _splashStatus.rectTransform;
-            statusRect.anchorMin = new Vector2(0f, 0f);
-            statusRect.anchorMax = new Vector2(0f, 0f);
-            statusRect.pivot = new Vector2(0f, 0.5f);
-            statusRect.sizeDelta = new Vector2(640f, 26f);
-            statusRect.anchoredPosition = new Vector2(48f, 40f);
-            _splashStatus.characterSpacing = 3f;
-
-            var progressBack = CreateRect("SplashProgressBack", root);
-            progressBack.anchorMin = new Vector2(0.5f, 0f);
-            progressBack.anchorMax = new Vector2(0.5f, 0f);
-            progressBack.pivot = new Vector2(0.5f, 0.5f);
-            progressBack.sizeDelta = new Vector2(220f, 2f);
-            progressBack.anchoredPosition = new Vector2(0f, 40f);
-            var backImage = progressBack.gameObject.AddComponent<Image>();
-            backImage.color = new Color(0.30f, 0.26f, 0.18f, 0.75f);
-            backImage.raycastTarget = false;
-
-            var progressFill = CreateRect("SplashProgressFill", root);
-            progressFill.anchorMin = new Vector2(0.5f, 0f);
-            progressFill.anchorMax = new Vector2(0.5f, 0f);
-            progressFill.pivot = new Vector2(0f, 0.5f);
-            progressFill.sizeDelta = new Vector2(0f, 2f);
-            progressFill.anchoredPosition = new Vector2(-110f, 40f);
-            _splashProgressFill = progressFill.gameObject.AddComponent<Image>();
-            _splashProgressFill.color = Brass;
-            _splashProgressFill.raycastTarget = false;
+            _splashMeta = CreateText(root, "SplashMeta", "АРХИВ · 1934", ResolveFont(smallFont), 12f, Muted, TextAlignmentOptions.Left);
+            var metaRect = _splashMeta.rectTransform;
+            metaRect.anchorMin = new Vector2(0f, 0f);
+            metaRect.anchorMax = new Vector2(0f, 0f);
+            metaRect.pivot = new Vector2(0f, 0.5f);
+            metaRect.sizeDelta = new Vector2(500f, 24f);
+            metaRect.anchoredPosition = new Vector2(48f, 40f);
+            _splashMeta.characterSpacing = 3f;
 
             _splashSkip = CreateText(root, "SplashSkip", "ПРОПУСТИТЬ · ПРОБЕЛ / КЛИК", ResolveFont(smallFont), 13f, Cream, TextAlignmentOptions.Right);
             var skipRect = _splashSkip.rectTransform;
             skipRect.anchorMin = new Vector2(1f, 0f);
             skipRect.anchorMax = new Vector2(1f, 0f);
             skipRect.pivot = new Vector2(1f, 0.5f);
-            skipRect.sizeDelta = new Vector2(640f, 26f);
+            skipRect.sizeDelta = new Vector2(600f, 24f);
             skipRect.anchoredPosition = new Vector2(-48f, 40f);
             _splashSkip.characterSpacing = 3f;
+
+            var sweepRect = CreateRect("SplashSweep", root);
+            Centre(sweepRect, new Vector2(260f, 700f), new Vector2(-1100f, 60f));
+            sweepRect.localRotation = Quaternion.Euler(0f, 0f, -12f);
+            _splashSweep = sweepRect.gameObject.AddComponent<Image>();
+            _splashSweep.sprite = CreateSweepSprite();
+            _splashSweep.color = new Color(1f, 0.92f, 0.72f, 0f);
+            _splashSweep.raycastTarget = false;
 
             var grainRect = CreateRect("SplashGrain", root);
             Stretch(grainRect);
             _splashGrain = grainRect.gameObject.AddComponent<RawImage>();
             _splashGrain.texture = CreateNoiseTexture(128);
-            _splashGrain.color = new Color(1f, 1f, 1f, 0.015f);
+            _splashGrain.color = new Color(1f, 1f, 1f, 0.008f);
             _splashGrain.uvRect = new Rect(0f, 0f, 8f, 4.5f);
             _splashGrain.raycastTarget = false;
 
@@ -761,15 +659,12 @@ namespace RHC7
             _splashFlicker.color = new Color(0f, 0f, 0f, 1f);
             _splashFlicker.raycastTarget = false;
 
-            SetTextAlpha(_splashMetaLeft, 0f);
-            SetTextAlpha(_splashMetaRight, 0f);
             SetTextAlpha(_splashOverline, 0f);
             SetTextAlpha(_splashTitle, 0f);
             SetTextAlpha(_splashSubtitle, 0f);
             SetTextAlpha(_splashLab, 0f);
-            SetTextAlpha(_splashStatus, 0f);
+            SetTextAlpha(_splashMeta, 0f);
             SetTextAlpha(_splashSkip, 0f);
-            _splashBigSeven.color = new Color(Brass.r, Brass.g, Brass.b, 0f);
         }
 
         private IEnumerator SplashRoutine()
@@ -789,67 +684,47 @@ namespace RHC7
                 t += Time.unscaledDeltaTime;
                 _splashElapsed = t;
 
-                float barT = EaseOutCubic(Mathf.Clamp01(t / 0.65f));
+                float barT = EaseOutCubic(Mathf.Clamp01(t / 0.60f));
                 float barHeight = Mathf.Lerp(0f, 92f, barT);
                 _splashTopBar.sizeDelta = new Vector2(0f, barHeight);
                 _splashBottomBar.sizeDelta = new Vector2(0f, barHeight);
 
-                float metaT = EaseOutCubic(Mathf.Clamp01((t - 0.42f) / 0.55f));
-                SetTextAlpha(_splashMetaLeft, metaT * 0.85f);
-                SetTextAlpha(_splashMetaRight, metaT * 0.85f);
+                float metaT = EaseOutCubic(Mathf.Clamp01((t - 0.45f) / 0.50f));
+                SetTextAlpha(_splashMeta, metaT * 0.80f);
 
-                float overT = EaseOutCubic(Mathf.Clamp01((t - 0.16f) / 0.55f));
+                float overT = EaseOutCubic(Mathf.Clamp01((t - 0.55f) / 0.60f));
                 SetTextAlpha(_splashOverline, overT);
-                _splashOverline.characterSpacing = Mathf.Lerp(18f, 9f, overT);
-                _splashOverline.rectTransform.anchoredPosition = _splashOverlineBase + new Vector2(-28f * (1f - overT), 0f);
+                _splashOverline.characterSpacing = Mathf.Lerp(14f, 8f, overT);
+                _splashOverline.rectTransform.anchoredPosition = _splashOverlineBase + new Vector2(0f, -8f * (1f - overT));
 
-                float spineT = EaseOutCubic(Mathf.Clamp01((t - 0.28f) / 0.75f));
-                _splashSpine.localScale = new Vector3(1f, spineT, 1f);
-
-                float sevenT = EaseOutCubic(Mathf.Clamp01((t - 0.22f) / 0.90f));
-                Color sevenColor = _splashBigSeven.color;
-                sevenColor.a = 0.09f * sevenT;
-                _splashBigSeven.color = sevenColor;
-                float sevenScale = Mathf.Lerp(1.16f, 1f, sevenT) * (1f + 0.012f * Mathf.Sin((t - 1f) * 1.2f));
-                _splashBigSeven.rectTransform.localScale = Vector3.one * sevenScale;
-                _splashBigSeven.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-12f, -8f, sevenT));
-
-                float titleRaw = Mathf.Clamp01((t - 0.38f) / 0.62f);
-                float titleT = EaseOutCubic(titleRaw);
-                float titlePop = EaseOutBack(titleRaw);
+                float titleT = EaseOutCubic(Mathf.Clamp01((t - 0.70f) / 0.75f));
                 SetTextAlpha(_splashTitle, titleT);
-                _splashTitle.characterSpacing = Mathf.Lerp(30f, 6f, titleT);
-                _splashTitle.rectTransform.anchoredPosition = _splashTitleBase + new Vector2(-34f * (1f - titleT), 0f);
-                _splashTitle.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.18f, 1f, titlePop);
+                _splashTitle.characterSpacing = Mathf.Lerp(18f, 4f, titleT);
+                _splashTitle.rectTransform.anchoredPosition = _splashTitleBase + new Vector2(0f, -12f * (1f - titleT));
+                _splashTitle.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.03f, 1f, titleT);
 
-                float subT = EaseOutCubic(Mathf.Clamp01((t - 1.02f) / 0.58f));
-                SetTextAlpha(_splashSubtitle, subT);
-                _splashSubtitle.characterSpacing = Mathf.Lerp(12f, 5f, subT);
-                _splashSubtitle.rectTransform.anchoredPosition = _splashSubtitleBase + new Vector2(0f, -16f * (1f - subT));
-
-                float ruleT = EaseOutCubic(Mathf.Clamp01((t - 1.14f) / 0.42f));
+                float ruleT = EaseOutCubic(Mathf.Clamp01((t - 1.15f) / 0.45f));
                 _splashLine.rectTransform.localScale = new Vector3(ruleT, 1f, 1f);
 
-                float labT = EaseOutCubic(Mathf.Clamp01((t - 1.34f) / 0.50f));
+                float subT = EaseOutCubic(Mathf.Clamp01((t - 1.30f) / 0.58f));
+                SetTextAlpha(_splashSubtitle, subT);
+                _splashSubtitle.characterSpacing = Mathf.Lerp(9f, 5f, subT);
+                _splashSubtitle.rectTransform.anchoredPosition = _splashSubtitleBase + new Vector2(0f, -8f * (1f - subT));
+
+                float labT = EaseOutCubic(Mathf.Clamp01((t - 1.55f) / 0.50f));
                 SetTextAlpha(_splashLab, labT);
-                _splashLab.rectTransform.anchoredPosition = _splashLabBase + new Vector2(-18f * (1f - labT), 0f);
+                _splashLab.rectTransform.anchoredPosition = _splashLabBase + new Vector2(0f, -6f * (1f - labT));
 
-                float statusT = EaseOutCubic(Mathf.Clamp01((t - 1.94f) / 0.55f));
-                SetTextAlpha(_splashStatus, statusT);
-
-                float skipT = EaseOutCubic(Mathf.Clamp01((t - 2.20f) / 0.55f));
-                float skipPulse = 0.72f + 0.18f * Mathf.Sin(Time.unscaledTime * 2.2f);
+                float skipT = EaseOutCubic(Mathf.Clamp01((t - 2.55f) / 0.50f));
+                float skipPulse = 0.78f + 0.10f * Mathf.Sin(Time.unscaledTime * 1.8f);
                 SetTextAlpha(_splashSkip, skipT * skipPulse);
 
-                float progressT = Mathf.Clamp01((t - 1.18f) / Mathf.Max(0.1f, duration - 1.80f));
-                _splashProgressFill.rectTransform.sizeDelta = new Vector2(220f * progressT, 2f);
-
-                float sweepT = Mathf.Clamp01((t - 1.55f) / 0.76f);
+                float sweepT = Mathf.Clamp01((t - 2.15f) / 0.75f);
                 if (sweepT > 0f && sweepT < 1f)
                 {
                     float sweepEase = EaseInOutCubic(sweepT);
-                    _splashSweep.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-1250f, 1250f, sweepEase), 80f);
-                    _splashSweep.color = new Color(1f, 0.92f, 0.72f, Mathf.Sin(sweepT * Mathf.PI) * 0.16f);
+                    _splashSweep.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-1100f, 1100f, sweepEase), 60f);
+                    _splashSweep.color = new Color(1f, 0.92f, 0.72f, Mathf.Sin(sweepT * Mathf.PI) * 0.09f);
                 }
                 else
                 {
@@ -857,46 +732,30 @@ namespace RHC7
                 }
 
                 float flicker = 0f;
-                if (t < 0.12f)
+                if (t < 0.10f)
                 {
                     flicker = 1f;
                 }
-                else if (t < 0.55f)
+                else if (t < 0.40f)
                 {
-                    float n = Mathf.PerlinNoise(t * 48f, 7.3f);
-                    flicker = Mathf.Lerp(1f, 0f, Mathf.Clamp01((t - 0.12f) / 0.43f)) * (0.55f + 0.45f * n);
-                }
-                else if (t > duration - 0.25f)
-                {
-                    float u = (t - (duration - 0.25f)) / 0.25f;
-                    flicker = Mathf.Abs(Mathf.Sin(u * Mathf.PI * 3f)) * 0.18f;
+                    float n = Mathf.PerlinNoise(t * 42f, 9.1f);
+                    flicker = Mathf.Lerp(1f, 0f, Mathf.Clamp01((t - 0.10f) / 0.30f)) * (0.70f + 0.30f * n);
                 }
                 _splashFlicker.color = new Color(0f, 0f, 0f, Mathf.Clamp01(flicker));
 
                 Rect grainUv = _splashGrain.uvRect;
-                grainUv.x = Mathf.Repeat(Time.unscaledTime * 0.90f, 1f);
-                grainUv.y = Mathf.Repeat(Time.unscaledTime * 0.60f, 1f);
+                grainUv.x = Mathf.Repeat(Time.unscaledTime * 0.55f, 1f);
+                grainUv.y = Mathf.Repeat(Time.unscaledTime * 0.37f, 1f);
                 _splashGrain.uvRect = grainUv;
 
                 if (menuCamera != null)
                 {
-                    float camP = EaseInOutCubic(Mathf.Clamp01((t - 0.12f) / Mathf.Max(0.1f, duration - 0.55f)));
+                    float camP = EaseInOutCubic(Mathf.Clamp01((t - 0.10f) / Mathf.Max(0.1f, duration - 0.60f)));
                     Vector3 pos = Vector3.Lerp(splashViewPosition, menuViewPosition, camP);
                     Vector3 target = Vector3.Lerp(splashViewTarget, menuViewTarget, camP);
-                    pos += Vector3.up * (Mathf.Sin(camP * Mathf.PI) * 0.045f);
-                    float fov = Mathf.Lerp(splashFov, menuFov, camP) - Mathf.Sin(camP * Mathf.PI) * 2.5f;
-                    Quaternion rot = Quaternion.Slerp(startRot, endRot, camP)
-                        * Quaternion.Euler(0f, 0f, Mathf.Sin(camP * Mathf.PI) * 0.45f);
-
-                    float shakeT = t - 0.82f;
-                    if (shakeT > 0f && shakeT < 0.55f)
-                    {
-                        float amp = Mathf.Exp(-shakeT * 11f) * 0.035f;
-                        pos += rot * Vector3.right * ((Mathf.PerlinNoise(t * 65f, 1.7f) - 0.5f) * 2f * amp);
-                        pos += rot * Vector3.up * ((Mathf.PerlinNoise(2.3f, t * 65f) - 0.5f) * 2f * amp);
-                        fov -= amp * 22f;
-                    }
-
+                    pos += Vector3.up * (Mathf.Sin(camP * Mathf.PI) * 0.025f);
+                    float fov = Mathf.Lerp(splashFov, menuFov, camP) - Mathf.Sin(camP * Mathf.PI) * 1.2f;
+                    Quaternion rot = Quaternion.Slerp(startRot, endRot, camP);
                     menuCamera.transform.position = pos;
                     menuCamera.transform.rotation = rot;
                     menuCamera.fieldOfView = fov;
@@ -910,7 +769,7 @@ namespace RHC7
             Quaternion fadeFromRot = menuCamera != null ? menuCamera.transform.rotation : Quaternion.identity;
             float fadeFromFov = menuCamera != null ? menuCamera.fieldOfView : menuFov;
 
-            float fade = 0.80f;
+            float fade = 0.75f;
             for (float f = 0f; f < fade; f += Time.unscaledDeltaTime)
             {
                 float k = EaseInOutCubic(Mathf.Clamp01(f / fade));
@@ -920,17 +779,8 @@ namespace RHC7
                 float outBar = Mathf.Lerp(92f, 0f, k);
                 _splashTopBar.sizeDelta = new Vector2(0f, outBar);
                 _splashBottomBar.sizeDelta = new Vector2(0f, outBar);
-                _splashBigSeven.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 1.08f, k);
 
                 if (_splashAudio != null) _splashAudio.volume = Mathf.Lerp(0.50f, 0f, k);
-
-                float shutter = 0f;
-                if (f > fade * 0.45f)
-                {
-                    float u = (f - fade * 0.45f) / (fade * 0.55f);
-                    shutter = Mathf.Abs(Mathf.Sin(u * Mathf.PI * 3f)) * 0.20f * (1f - u);
-                }
-                _fade.color = new Color(0f, 0f, 0f, shutter);
 
                 if (menuCamera != null)
                 {
@@ -974,15 +824,6 @@ namespace RHC7
         {
             x = Mathf.Clamp01(x);
             return x < 0.5f ? 4f * x * x * x : 1f - Mathf.Pow(-2f * x + 2f, 3f) * 0.5f;
-        }
-
-        private static float EaseOutBack(float x)
-        {
-            x = Mathf.Clamp01(x);
-            const float c1 = 1.70158f;
-            const float c3 = c1 + 1f;
-            float p = x - 1f;
-            return 1f + c3 * p * p * p + c1 * p * p;
         }
 
         private static void SetTextAlpha(TMP_Text text, float alpha)
@@ -1050,6 +891,31 @@ namespace RHC7
             texture.SetPixels32(pixels);
             texture.Apply(false, false);
             return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        }
+
+        private static Sprite CreateCenterScrimSprite()
+        {
+            const int size = 256;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.name = "SplashCenterScrim";
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float ny = ((float)y / (size - 1) - 0.5f) * 2f;
+                float vertical = Mathf.Exp(-(ny * ny) / 0.20f);
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = ((float)x / (size - 1) - 0.5f) * 2f;
+                    float horizontal = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(1f - Mathf.Abs(nx)));
+                    float alpha = vertical * horizontal * 0.92f;
+                    pixels[y * size + x] = new Color32(0, 0, 0, (byte)(alpha * 255f));
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
         }
 
         private static Texture2D CreateNoiseTexture(int size)
