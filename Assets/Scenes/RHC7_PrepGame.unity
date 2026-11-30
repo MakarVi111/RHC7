@@ -62130,7 +62130,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 36b29644037fc0743a40b3700608a362, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  initialDelay: 1.5
+  initialDelay: 0.05
   interval: 600
 --- !u!215 &803046100
 ReflectionProbe:
