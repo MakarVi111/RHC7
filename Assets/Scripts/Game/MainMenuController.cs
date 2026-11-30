@@ -322,6 +322,9 @@ namespace RHC7
             subtitleRect.sizeDelta = new Vector2(680f, 40f);
             subtitleRect.anchoredPosition = new Vector2(112f, -264f);
             subtitle.characterSpacing = 9f;
+            var subtitleShadow = subtitle.gameObject.AddComponent<Shadow>();
+            subtitleShadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+            subtitleShadow.effectDistance = new Vector2(2f, -2f);
 
             var description = CreateText(left, "Description", "РЕСТАВРАЦИОННЫЙ ХРАНИТЕЛЬНЫЙ ЦЕНТР № 7\nЛАБОРАТОРИЯ ПРЕПАРАЦИИ · 1934", ResolveFont(smallFont), 14f, Muted, TextAlignmentOptions.Left);
             var descRect = description.rectTransform;
@@ -332,6 +335,9 @@ namespace RHC7
             descRect.anchoredPosition = new Vector2(112f, -306f);
             description.characterSpacing = 2f;
             description.lineSpacing = -8f;
+            var descriptionShadow = description.gameObject.AddComponent<Shadow>();
+            descriptionShadow.effectColor = new Color(0f, 0f, 0f, 0.60f);
+            descriptionShadow.effectDistance = new Vector2(1f, -1f);
 
             var divider = CreateRect("Divider", left);
             divider.anchorMin = new Vector2(0f, 1f);
