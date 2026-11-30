@@ -121,6 +121,14 @@ public class BoneCleaningV2 : MonoBehaviour
 
     public bool IsReady => ready;
 
+    /// <summary>Re-enable cleaning after the atlas was closed without
+    /// replacing the current dirt state.</summary>
+    public void Resume()
+    {
+        enabled = true;
+        if (particles != null && !particles.isPlaying) particles.Play();
+    }
+
     /// <summary>True while LMB is held over the specimen's surface.</summary>
     public bool IsCleaningNow { get; private set; }
 

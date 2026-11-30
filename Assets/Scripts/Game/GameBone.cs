@@ -12,6 +12,7 @@ public enum DinoSpecies
 /// </summary>
 public class GameBone : MonoBehaviour
 {
+    public string boneId;
     public string displayName;
     public string partName;
     public string identificationHint;

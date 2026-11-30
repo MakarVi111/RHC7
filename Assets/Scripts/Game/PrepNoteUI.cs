@@ -38,7 +38,7 @@ public class PrepNoteUI : MonoBehaviour
 
     void OnGUI()
     {
-        if (flow != null && (flow.Complete || flow.IsIdentifying)) return;
+        if (flow != null && (flow.Complete || flow.IsIdentifying || flow.IsFinishedView)) return;
         if (!stylesReady) BuildStyles();
         if (paper == null) BuildPaper();
 

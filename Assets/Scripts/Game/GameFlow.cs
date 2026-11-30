@@ -1,10 +1,13 @@
+using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Single-room specimen prep loop:
-/// crate -> take a bone -> clean it -> identify the species -> next bone.
-/// There is no menu: all state and prompts live in the HUD.
+/// RHC-7 preparation shift:
+/// each day four new bones arrive in the crate, the player cleans them,
+/// identifies each bone in the illustrated atlas and files it in the collection.
+/// The main run is 12 bones; the last two remain as an optional continuation.
 /// </summary>
 public class GameFlow : MonoBehaviour
 {
@@ -15,11 +18,11 @@ public class GameFlow : MonoBehaviour
         Inspecting,
         Taking,
         Cleaning,
-        BookReady,
         Identifying,
         Identified,
         Returning,
-        Complete
+        DaySummary,
+        Final
     }
 
     [Header("Scene")]
@@ -31,25 +34,28 @@ public class GameFlow : MonoBehaviour
     public Transform bookLid;
     public Transform[] finishedSlots;
     public LevelDefinition level;
-    public SpeciesDefinition[] speciesDefinitions;
     public Light crateLight;
     public GameBone[] bones;
     public BoneCleaningV2 cleaning;
     public ToolShelfInteraction tools;
+    public Transform activeBonesRoot;
+    public Light workLight;
+
+    [Header("Legacy scene data")]
+    public SpeciesDefinition[] speciesDefinitions;
+    public float cleanThreshold = 0.60f;
 
     [Header("Cameras")]
-    public Vector3 crateViewPosition = new Vector3(2.00f, 2.75f, -1.10f);
-    public Vector3 crateViewTarget = new Vector3(2.30f, 0.55f, 0.42f);
+    public Vector3 crateViewPosition = new Vector3(2.05f, 2.25f, -0.62f);
+    public Vector3 crateViewTarget = new Vector3(2.30f, 0.50f, 0.40f);
     public float crateViewFov = 50f;
 
-    public Vector3 prepViewPosition = new Vector3(0.24f, 1.88f, -1.85f);
-    public Vector3 prepViewTarget = new Vector3(0.24f, 1.12f, 0.95f);
-    public float prepViewFov = 52f;
-    public Vector3 finishedViewPosition = new Vector3(-1.80f, 2.95f, -1.05f);
-    public Vector3 finishedViewTarget = new Vector3(-2.30f, 0.62f, 0.42f);
+    public Vector3 prepViewPosition = new Vector3(0.24f, 1.55f, -0.35f);
+    public Vector3 prepViewTarget = new Vector3(0.24f, 1.10f, 0.88f);
+    public float prepViewFov = 50f;
+    public Vector3 finishedViewPosition = new Vector3(-1.55f, 2.30f, -0.42f);
+    public Vector3 finishedViewTarget = new Vector3(-2.28f, 0.42f, 0.42f);
     public float finishedViewFov = 50f;
-
-
 
     [Header("Animation")]
     public float lidOpenAngle = 105f;
@@ -57,33 +63,62 @@ public class GameFlow : MonoBehaviour
     public float cameraDuration = 0.72f;
     public float flightDuration = 0.95f;
 
-
-    [Header("Cleaning")]
-    [Range(0.30f, 0.95f)] public float cleanThreshold = 0.60f;
+    [Header("Progress")]
+    public int bonesPerDay = 4;
+    public int mainBones = 12;
+    public int totalBones = 14;
+    [Range(0.30f, 0.95f)] public float recommendationThreshold = 0.60f;
+    [Range(0.10f, 0.80f)] public float noteThreshold = 0.50f;
 
     [Header("HUD")]
     public bool showHud = true;
 
-    public GameBone CurrentBone => current;
-    public int SolvedCount => solved;
-    public int BoneCount => bones != null ? bones.Length : 0;
-    public bool Complete => state == State.Complete;
-    public bool IsBookReady => state == State.BookReady;
-    public bool IsIdentifying => state == State.Identifying;
-    public string CurrentHint => current != null ? current.identificationHint : "";
+    public GameBone CurrentBone { get { return current; } }
+    public int SolvedCount { get { return solved; } }
+    public int BoneCount { get { return totalBones; } }
+    public bool Complete { get { return state == State.Final; } }
+    public bool IsBookReady { get { return state == State.Identifying; } }
+    public bool IsIdentifying { get { return state == State.Identifying; } }
+    public bool IsFinishedView
+    {
+        get { return state == State.Identified || state == State.DaySummary || state == State.Final; }
+    }
+    public string CurrentHint { get { return current != null ? current.identificationHint : ""; } }
+    public int CurrentDay { get { return currentDay; } }
+    public int DaySolved { get { return daySolved; } }
+    public int DaySize { get { return dayPlan.Count; } }
+    public BonePage CurrentPage { get { return currentPage; } }
 
     State state = State.Closed;
     GameBone current;
     GameBone hovered;
     bool hoverCrate;
     int solved;
-    int wrongAttempts;
+    int daySolved;
+    int allWrongAttempts;
+    int dayWrongAttempts;
+    int currentDay = 1;
+    float currentCleanliness;
+    float identifiedDwell;
     float messageTimer;
     string message = "";
 
-    Vector3[] cratePos;
-    Quaternion[] crateRot;
-    Vector3[] crateScale;
+    readonly List<BonePage> remaining = new List<BonePage>();
+    readonly List<BonePage> dayPlan = new List<BonePage>();
+    readonly List<GameBone> dayBones = new List<GameBone>();
+    readonly List<GameObject> spawned = new List<GameObject>();
+    readonly List<float> dayScores = new List<float>();
+    readonly List<float> allScores = new List<float>();
+    readonly List<string> dayResults = new List<string>();
+    readonly Dictionary<string, Texture2D> atlasCache = new Dictionary<string, Texture2D>();
+    BonePage currentPage;
+    int pageIndex;
+
+    float dayAverage;
+    float allAverage;
+    int dayNotes;
+    int allNotes;
+    bool summaryIsFinal;
 
     Quaternion lidClosed;
     float lidT;
@@ -108,7 +143,8 @@ public class GameFlow : MonoBehaviour
     float bookT;
 
     GUIStyle panelStyle, titleStyle, bodyStyle, smallStyle, buttonStyle, messageStyle;
-    GUIStyle bookTitleStyle, bookBodyStyle, bookSmallStyle, bookButtonStyle;
+    GUIStyle bookTitleStyle, bookBodyStyle, bookSmallStyle, bookButtonStyle, bookActionStyle;
+    GUIStyle summaryTitleStyle, summaryBodyStyle, summarySmallStyle, summaryButtonStyle, summaryAccentStyle, summaryActionStyle;
     bool stylesReady;
 
     void Awake()
@@ -120,24 +156,11 @@ public class GameFlow : MonoBehaviour
         if (bones == null || bones.Length == 0)
             bones = Object.FindObjectsByType<GameBone>(FindObjectsSortMode.None);
 
-        cratePos = new Vector3[bones.Length];
-        crateRot = new Quaternion[bones.Length];
-        crateScale = new Vector3[bones.Length];
-        for (int i = 0; i < bones.Length; i++)
-        {
-            bones[i].Cache();
-            cratePos[i] = bones[i].transform.position;
-            crateRot[i] = bones[i].transform.rotation;
-            crateScale[i] = bones[i].transform.localScale;
-            bones[i].SetPickable(false);
-        }
-
         if (crateLid != null) lidClosed = crateLid.localRotation;
         if (bookLid != null) bookClosed = bookLid.localRotation;
         if (cleaning != null)
         {
             cleaning.enabled = false;
-            // The old text panel is replaced by the paper note.
             cleaning.showHud = false;
             cleaning.SetWorkView(prepViewPosition,
                 Quaternion.LookRotation((prepViewTarget - prepViewPosition).normalized));
@@ -149,11 +172,30 @@ public class GameFlow : MonoBehaviour
             var pad = GameObject.Find("BonePadV2");
             if (pad != null) prepPad = pad.transform;
         }
-
-        state = State.Closed;
-        solved = 0;
-        wrongAttempts = 0;
-        message = "";
+        if (activeBonesRoot == null)
+        {
+            var root = GameObject.Find("ActiveBones");
+            if (root == null)
+            {
+                root = new GameObject("ActiveBones");
+                root.transform.SetParent(transform.parent, false);
+            }
+            activeBonesRoot = root.transform;
+        }
+        if (workLight == null)
+        {
+            var go = new GameObject("CleaningWorkLamp");
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(0.24f, 2.55f, 0.72f);
+            workLight = go.AddComponent<Light>();
+            workLight.type = LightType.Point;
+            workLight.color = new Color(1f, 0.90f, 0.74f);
+            workLight.range = 4.2f;
+            workLight.intensity = 2.4f;
+            workLight.shadows = LightShadows.Soft;
+            workLight.shadowStrength = 0.55f;
+        }
+        if (workLight != null) workLight.enabled = false;
         Application.targetFrameRate = 60;
     }
 
@@ -161,6 +203,158 @@ public class GameFlow : MonoBehaviour
     {
         SetCamera(crateViewPosition, crateViewTarget, crateViewFov);
         SetLid(0f);
+        ResetShift();
+    }
+
+    void ResetShift()
+    {
+        for (int i = 0; i < spawned.Count; i++)
+            if (spawned[i] != null) Destroy(spawned[i]);
+        spawned.Clear();
+        dayBones.Clear();
+        remaining.Clear();
+        remaining.AddRange(BoneCatalog.PlayablePages());
+        allScores.Clear();
+        allWrongAttempts = 0;
+        solved = 0;
+        currentDay = 1;
+        StartDay();
+    }
+
+    void StartDay()
+    {
+        dayPlan.Clear();
+        dayBones.Clear();
+        dayScores.Clear();
+        dayResults.Clear();
+        daySolved = 0;
+        dayWrongAttempts = 0;
+        dayNotes = 0;
+        dayAverage = 0f;
+        summaryIsFinal = false;
+        current = null;
+        hovered = null;
+        currentPage = null;
+        pageIndex = 0;
+        message = "";
+        messageTimer = 0f;
+
+        BuildDayPlan();
+        SpawnDayBones();
+
+        lidT = 0f;
+        SetLid(0f);
+        SetCamera(crateViewPosition, crateViewTarget, crateViewFov);
+        state = State.Closed;
+        if (crateLight != null) crateLight.enabled = false;
+        if (workLight != null) workLight.enabled = false;
+        ShowMessage("ДЕНЬ " + currentDay + " · В ЯЩИКЕ " + dayBones.Count + " КОСТИ", 3.2f);
+    }
+
+    void BuildDayPlan()
+    {
+        var trexPool = new List<BonePage>();
+        var trikePool = new List<BonePage>();
+        for (int i = 0; i < remaining.Count; i++)
+        {
+            if (remaining[i].chapter == BoneChapter.Trex) trexPool.Add(remaining[i]);
+            else trikePool.Add(remaining[i]);
+        }
+
+        int trexWanted, trikeWanted;
+        if (currentDay <= 2) { trexWanted = 2; trikeWanted = 2; }
+        else if (currentDay == 3) { trexWanted = 3; trikeWanted = 1; }
+        else { trexWanted = 1; trikeWanted = 1; }
+
+        int trexCount = Mathf.Min(trexWanted, trexPool.Count);
+        int trikeCount = Mathf.Min(trikeWanted, trikePool.Count);
+
+        // Keep every regular day mixed and fill to four when the pools allow it.
+        int target = Mathf.Min(bonesPerDay, remaining.Count);
+        while (trexCount + trikeCount < target &&
+               (trexPool.Count > trexCount || trikePool.Count > trikeCount))
+        {
+            if (trexCount <= trikeCount && trexPool.Count > trexCount) trexCount++;
+            else if (trikePool.Count > trikeCount) trikeCount++;
+            else if (trexPool.Count > trexCount) trexCount++;
+            else break;
+        }
+
+        Shuffle(trexPool);
+        Shuffle(trikePool);
+        for (int i = 0; i < trexCount; i++) dayPlan.Add(trexPool[i]);
+        for (int i = 0; i < trikeCount; i++) dayPlan.Add(trikePool[i]);
+        Shuffle(dayPlan);
+
+        for (int i = 0; i < dayPlan.Count; i++) remaining.Remove(dayPlan[i]);
+    }
+
+    void SpawnDayBones()
+    {
+        if (activeBonesRoot == null)
+        {
+            var root = new GameObject("ActiveBones");
+            activeBonesRoot = root.transform;
+        }
+
+        int n = dayPlan.Count;
+        for (int i = 0; i < n; i++)
+        {
+            var page = dayPlan[i];
+            var prefab = Resources.Load<GameObject>("Bones/" + page.id);
+            if (prefab == null)
+            {
+                Debug.LogError("[GameFlow] Missing bone prefab Resources/Bones/" + page.id);
+                continue;
+            }
+            var go = Instantiate(prefab, activeBonesRoot);
+            go.name = page.id;
+            var bone = go.GetComponent<GameBone>();
+            if (bone == null)
+            {
+                Debug.LogError("[GameFlow] Prefab has no GameBone: " + page.id);
+                continue;
+            }
+            bone.Cache();
+            bone.identified = false;
+            if (bone.nameTag != null) bone.nameTag.gameObject.SetActive(false);
+
+            Vector2 offset = CrateOffset(i, n);
+            Vector3 pos = crateRoot != null ? crateRoot.position : new Vector3(2.3f, 0f, 0.4f);
+            go.transform.position = new Vector3(pos.x + offset.x, 0.35f, pos.z + offset.y);
+            go.transform.rotation = Quaternion.Euler(page.prepEuler);
+            go.transform.localScale = Vector3.one;
+
+            var b = bone.WorldBounds();
+            go.transform.position += Vector3.up * (0.28f - b.min.y);
+            bone.SetPickable(false);
+            dayBones.Add(bone);
+            spawned.Add(go);
+        }
+    }
+
+    static Vector2 CrateOffset(int index, int count)
+    {
+        if (count <= 2)
+            return new Vector2(index == 0 ? -0.38f : 0.38f, 0f);
+        switch (index)
+        {
+            case 0: return new Vector2(-0.52f, -0.31f);
+            case 1: return new Vector2(0.52f, -0.31f);
+            case 2: return new Vector2(-0.52f, 0.31f);
+            default: return new Vector2(0.52f, 0.31f);
+        }
+    }
+
+    static void Shuffle<T>(List<T> list)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            T tmp = list[i];
+            list[i] = list[j];
+            list[j] = tmp;
+        }
     }
 
     void Update()
@@ -200,22 +394,27 @@ public class GameFlow : MonoBehaviour
                 break;
 
             case State.Cleaning:
-                if (cleaning != null && cleaning.TotalCleanFraction >= cleanThreshold)
-                    BeginBookReady();
+                if (cleaning != null)
+                    currentCleanliness = cleaning.TotalCleanFraction;
+                if (Input.GetKeyDown(KeyCode.B) ||
+                    (Input.GetMouseButtonDown(0) && BookClicked()))
+                    BeginBook();
                 break;
 
-            case State.BookReady:
-                if (Input.GetMouseButtonDown(0) && BookClicked())
-                    BeginIdentifying();
+            case State.Identifying:
+                if (Input.GetKeyDown(KeyCode.Escape)) ReturnToCleaning();
                 break;
 
             case State.Identified:
                 if (!boneMoving)
                 {
-                    if (solved >= bones.Length)
+                    if (identifiedDwell > 0f)
                     {
-                        state = State.Complete;
+                        identifiedDwell -= dt;
+                        break;
                     }
+                    if (daySolved >= dayPlan.Count)
+                        BeginDaySummary();
                     else
                     {
                         MoveCamera(crateViewPosition, crateViewTarget, crateViewFov);
@@ -228,6 +427,7 @@ public class GameFlow : MonoBehaviour
                 if (!cameraMoving)
                 {
                     current = null;
+                    currentPage = null;
                     hovered = null;
                     SetBonesPickable(true);
                     state = State.Inspecting;
@@ -277,11 +477,11 @@ public class GameFlow : MonoBehaviour
 
     void UpdateLid(float dt)
     {
-        if (state != State.Opening && state != State.Inspecting &&
-            state != State.Taking && state != State.Cleaning)
-            return;
-
-        float target = state == State.Opening ? 1f : 1f;
+        bool open = state == State.Opening || state == State.Inspecting ||
+                    state == State.Taking || state == State.Cleaning ||
+                    state == State.Identifying || state == State.Identified ||
+                    state == State.Returning;
+        float target = open ? 1f : 0f;
         lidT = Mathf.MoveTowards(lidT, target, dt / Mathf.Max(0.01f, openDuration));
         SetLid(lidT);
     }
@@ -300,6 +500,8 @@ public class GameFlow : MonoBehaviour
         if (bone == null) return;
         state = State.Taking;
         current = bone;
+        currentPage = BoneCatalog.Get(bone.boneId);
+        currentCleanliness = 0f;
         hovered = null;
         hoverCrate = false;
         SetBonesPickable(false);
@@ -322,8 +524,6 @@ public class GameFlow : MonoBehaviour
             padCenter.z - b.center.z);
         bone.transform.rotation = crateRotation;
 
-        // Lift clear of the crate before travelling sideways. The rim sits at
-        // the lid pivot; the bone's lowest point must clear it with margin.
         float rimY = crateLid != null ? crateLid.position.y : startPivot.y + 0.85f;
         float peakPivotY = rimY + 0.20f + startBottom;
         float clearance = Mathf.Max(0.75f, peakPivotY - Mathf.Min(startPivot.y, targetPos.y));
@@ -344,9 +544,12 @@ public class GameFlow : MonoBehaviour
                 Quaternion.LookRotation((prepViewTarget - prepViewPosition).normalized));
             cleaning.SetTarget(current.boneRenderer, current.boneMesh, current.transform,
                 current.boneMaterial, null, current.partName);
+            currentCleanliness = cleaning.TotalCleanFraction;
         }
         if (tools != null) tools.enabled = true;
+        if (workLight != null) workLight.enabled = true;
         StartCoroutine(SelectDefaultTool());
+        ShowMessage("АТЛАС — КЛАВИША B ИЛИ КЛИК ПО КНИГЕ", 3.0f);
     }
 
     System.Collections.IEnumerator SelectDefaultTool()
@@ -356,23 +559,38 @@ public class GameFlow : MonoBehaviour
             tools.Select(0, true);
     }
 
-    void BeginBookReady()
+    void BeginBook()
     {
-        state = State.BookReady;
+        if (state != State.Cleaning || current == null) return;
+        if (cleaning != null)
+        {
+            currentCleanliness = cleaning.TotalCleanFraction;
+            cleaning.enabled = false;
+        }
         if (tools != null)
         {
             tools.ResetToShelf();
             tools.enabled = false;
         }
-        if (cleaning != null) cleaning.enabled = false;
-        ShowMessage("КОСТЬ ОЧИЩЕНА · ОТКРОЙТЕ КНИГУ-ОПРЕДЕЛИТЕЛЬ", 4.0f);
+        if (workLight != null) workLight.enabled = false;
+        state = State.Identifying;
+        pageIndex = 0;
+        ShowMessage("АТЛАС · НАЙДИТЕ ЭТУ КОСТЬ", 2.4f);
     }
 
-    void BeginIdentifying()
+    void ReturnToCleaning()
     {
-        if (state != State.BookReady) return;
-        state = State.Identifying;
-        ShowMessage("ОПРЕДЕЛИТЕ ПОРОДУ ПО КНИГЕ", 2.5f);
+        if (state != State.Identifying || current == null) return;
+        state = State.Cleaning;
+        if (cleaning != null)
+        {
+            cleaning.enabled = true;
+            cleaning.Resume();
+        }
+        if (tools != null) tools.enabled = true;
+        if (workLight != null) workLight.enabled = true;
+        StartCoroutine(SelectDefaultTool());
+        ShowMessage("ПРОДОЛЖАЙТЕ ЧИСТКУ", 2.0f);
     }
 
     bool BookClicked()
@@ -395,63 +613,154 @@ public class GameFlow : MonoBehaviour
 
     // ------------------------------------------------------------- identify
 
-    void SubmitIdentification(DinoSpecies guess)
+    void SubmitPage(BonePage page)
     {
-        if (state != State.Identifying || current == null) return;
+        if (state != State.Identifying || current == null || page == null) return;
 
-        if (guess == current.species)
+        if (page.reference)
         {
+            ShowMessage("СПРАВОЧНАЯ СТРАНИЦА · ВЫБЕРИТЕ ОБРАЗЕЦ", 2.4f);
+            return;
+        }
+
+        if (page.id == current.boneId)
+        {
+            float score = Mathf.Clamp01(currentCleanliness);
             solved++;
-            wrongAttempts = 0;
+            daySolved++;
+            allScores.Add(score);
+            dayScores.Add(score);
+            if (score < noteThreshold) dayNotes++;
+            dayResults.Add(page.title + " — " + Pct(score) +
+                (score < noteThreshold ? " · ПРИНЯТО С ЗАМЕЧАНИЕМ" : ""));
+
             current.identified = true;
             current.SetPickable(false);
+            currentPage = page;
             state = State.Identified;
 
-            string speciesName = current.species == DinoSpecies.Trex
-                ? "ТИРАННОЗАВР"
-                : "ТРИЦЕРАТОПС";
-            ShowMessage("ВЕРНО · " + speciesName + " · " + current.partName.ToUpperInvariant(), 2.4f);
+            string mark = score < noteThreshold ? "ПРИНЯТО С ЗАМЕЧАНИЕМ" : "ВЕРНО";
+            ShowMessage(mark + " · " + page.title.ToUpperInvariant() + " · " + Pct(score), 3.0f);
 
-            // The identified specimen gets a paper tag and moves to the
-            // matching collection crate on the left.
-            if (current.nameTag != null) current.nameTag.gameObject.SetActive(true);
+            if (current.nameTag != null)
+            {
+                current.nameTag.gameObject.SetActive(true);
+                var tmp = current.nameTag.GetComponentInChildren<TMP_Text>(true);
+                if (tmp != null)
+                {
+                    string text = page.TagText;
+                    if (score < noteThreshold) text += "\nС ЗАМЕЧАНИЕМ";
+                    tmp.text = text;
+                }
+            }
 
-            int index = System.Array.IndexOf(bones, current);
-            if (index < 0) index = 0;
-            int slotCount = finishedSlots != null ? finishedSlots.Length : 0;
-            int slotIndex = Mathf.Clamp(solved - 1, 0, Mathf.Max(0, slotCount - 1));
-            Transform slot = slotCount > 0 ? finishedSlots[slotIndex] : null;
-            Vector3 endPos = slot != null ? slot.position : cratePos[index];
-            Quaternion endRot = slot != null ? slot.rotation : crateRot[index];
-            Vector3 endScale = crateScale[index];
+            int index = Mathf.Clamp(solved - 1, 0,
+                Mathf.Max(0, finishedSlots != null ? finishedSlots.Length - 1 : 0));
+            Transform slot = finishedSlots != null && finishedSlots.Length > 0
+                ? finishedSlots[index] : null;
+            Vector3 endPos = slot != null ? slot.position : current.transform.position;
+            Quaternion endRot = (slot != null ? slot.rotation : Quaternion.identity) *
+                                Quaternion.Euler(page.prepEuler);
+            Vector3 endScale = Vector3.one;
 
-            float bottom = current.transform.position.y - current.WorldBounds().min.y;
-            float rimY = crateLid != null ? crateLid.position.y : endPos.y + 0.85f;
-            float peakPivotY = rimY + 0.20f + bottom;
-            float clearance = Mathf.Max(0.75f,
-                peakPivotY - Mathf.Min(current.transform.position.y, endPos.y));
-            StartBoneFlight(endPos, endRot, endScale, 1.0f, 0.12f, clearance);
+            Quaternion before = current.transform.rotation;
+            current.transform.rotation = endRot;
+            Bounds b = current.WorldBounds();
+            current.transform.rotation = before;
+            // Put the bone's lowest point on the collection hay. The pivot
+            // can sit anywhere inside the mesh, so use the pivot-to-bottom
+            // distance rather than the world min of the pad pose.
+            float bottomOffset = Mathf.Max(0f, current.transform.position.y - b.min.y);
+            endPos.y = 0.18f + bottomOffset;
+
+            StartBoneFlight(endPos, endRot, endScale, 1.0f, 0.12f, 0f);
+            identifiedDwell = 2.4f;
             MoveCamera(finishedViewPosition, finishedViewTarget, finishedViewFov);
         }
         else
         {
-            wrongAttempts++;
-            string speciesName = guess == DinoSpecies.Trex ? "ТИРАННОЗАВР" : "ТРИЦЕРАТОПС";
-            string hint = wrongAttempts >= 1 && !string.IsNullOrEmpty(current.identificationHint)
-                ? "\n" + current.identificationHint : "";
-            ShowMessage("НЕВЕРНО · " + speciesName + "?" + hint, 3.2f);
+            dayWrongAttempts++;
+            allWrongAttempts++;
+            ShowMessage("НЕВЕРНО · " + page.title.ToUpperInvariant() +
+                        " · ИЩИТЕ ДРУГУЮ СТРАНИЦУ", 3.0f);
         }
+    }
+
+    // ------------------------------------------------------------- day / final
+
+    void BeginDaySummary()
+    {
+        state = State.DaySummary;
+        current = null;
+        currentPage = null;
+        dayAverage = Average(dayScores);
+        allAverage = Average(allScores);
+        allNotes = 0;
+        for (int i = 0; i < allScores.Count; i++)
+            if (allScores[i] < noteThreshold) allNotes++;
+        summaryIsFinal = solved >= totalBones;
+        if (crateLight != null) crateLight.enabled = false;
+        if (workLight != null) workLight.enabled = false;
+        SetBonesPickable(false);
+    }
+
+    void NextDay()
+    {
+        if (state != State.DaySummary) return;
+        if (summaryIsFinal)
+        {
+            state = State.Final;
+            return;
+        }
+        currentDay++;
+        StartDay();
+    }
+
+    void Restart()
+    {
+        var scene = SceneManager.GetActiveScene();
+        SceneManager.LoadScene(scene.buildIndex >= 0 ? scene.buildIndex : 0);
+    }
+
+    static float Average(List<float> list)
+    {
+        if (list == null || list.Count == 0) return 0f;
+        float sum = 0f;
+        for (int i = 0; i < list.Count; i++) sum += list[i];
+        return sum / list.Count;
+    }
+
+    static string Pct(float value)
+    {
+        return Mathf.RoundToInt(Mathf.Clamp01(value) * 100f) + "%";
+    }
+
+    static string Grade(float average)
+    {
+        if (average >= 0.90f) return "ОТЛИЧНО";
+        if (average >= 0.75f) return "ХОРОШО";
+        if (average >= 0.50f) return "УДОВЛЕТВОРИТЕЛЬНО";
+        return "С ЗАМЕЧАНИЯМИ";
+    }
+
+    static string FinalRank(float average, int errors)
+    {
+        int rank = average >= 0.90f ? 1 : (average >= 0.75f ? 2 : (average >= 0.50f ? 3 : 4));
+        if (errors > 8 && rank < 4) rank++;
+        if (rank == 1) return "ХРАНИТЕЛЬ I РАЗРЯДА";
+        if (rank == 2) return "ХРАНИТЕЛЬ II РАЗРЯДА";
+        if (rank == 3) return "ХРАНИТЕЛЬ III РАЗРЯДА";
+        return "ИСПЫТАТЕЛЬНЫЙ СРОК";
     }
 
     // ------------------------------------------------------------- motion
 
     void SetBonesPickable(bool on)
     {
-        if (bones == null) return;
-        for (int i = 0; i < bones.Length; i++)
+        for (int i = 0; i < dayBones.Count; i++)
         {
-            if (bones[i] == null) continue;
-            bones[i].SetPickable(on && !bones[i].identified);
+            if (dayBones[i] == null) continue;
+            dayBones[i].SetPickable(on && !dayBones[i].identified);
         }
     }
 
@@ -479,8 +788,6 @@ public class GameFlow : MonoBehaviour
         boneT = Mathf.Min(1f, boneT + dt / boneTime);
         if (boneClearance > 0.001f)
         {
-            // Vertical lift -> level transfer -> vertical lowering. Rotating
-            // only once clear of the crate stops the mesh cutting the walls.
             const float liftEnd = 0.34f;
             const float moveEnd = 0.70f;
             float eMove = Mathf.SmoothStep(0f, 1f,
@@ -612,14 +919,17 @@ public class GameFlow : MonoBehaviour
         bookTitleStyle.fontSize = 25;
         bookTitleStyle.fontStyle = FontStyle.Bold;
         bookTitleStyle.alignment = TextAnchor.MiddleCenter;
+        bookTitleStyle.wordWrap = true;
         bookTitleStyle.normal.textColor = new Color(0.22f, 0.13f, 0.07f);
 
         bookBodyStyle = new GUIStyle(GUI.skin.label);
         bookBodyStyle.font = bookFont;
         bookBodyStyle.fontSize = 15;
         bookBodyStyle.wordWrap = true;
-        bookBodyStyle.alignment = TextAnchor.UpperCenter;
-        bookBodyStyle.normal.textColor = new Color(0.28f, 0.19f, 0.11f);
+        bookBodyStyle.alignment = TextAnchor.UpperLeft;
+        bookBodyStyle.normal.textColor = new Color(0.16f, 0.09f, 0.045f);
+        bookBodyStyle.hover.textColor = bookBodyStyle.normal.textColor;
+        bookBodyStyle.active.textColor = bookBodyStyle.normal.textColor;
 
         bookSmallStyle = new GUIStyle(GUI.skin.label);
         bookSmallStyle.font = bookFont;
@@ -629,13 +939,48 @@ public class GameFlow : MonoBehaviour
         bookSmallStyle.wordWrap = true;
         bookSmallStyle.normal.textColor = new Color(0.45f, 0.16f, 0.10f);
 
-        bookButtonStyle = new GUIStyle(GUI.skin.label);
+        bookButtonStyle = new GUIStyle(GUI.skin.button);
         bookButtonStyle.font = bookFont;
-        bookButtonStyle.fontSize = 21;
+        bookButtonStyle.fontSize = 17;
         bookButtonStyle.fontStyle = FontStyle.Bold;
         bookButtonStyle.alignment = TextAnchor.MiddleCenter;
-        bookButtonStyle.normal.textColor = new Color(0.34f, 0.12f, 0.07f);
-        bookButtonStyle.hover.textColor = new Color(0.62f, 0.18f, 0.08f);
+        bookButtonStyle.normal.textColor = new Color(0.30f, 0.12f, 0.06f);
+
+        bookActionStyle = new GUIStyle(GUI.skin.button);
+        bookActionStyle.font = bookFont;
+        bookActionStyle.fontSize = 18;
+        bookActionStyle.fontStyle = FontStyle.Bold;
+        bookActionStyle.alignment = TextAnchor.MiddleCenter;
+        bookActionStyle.normal.textColor = Color.white;
+        bookActionStyle.hover.textColor = Color.white;
+        bookActionStyle.active.textColor = Color.white;
+
+        summaryTitleStyle = new GUIStyle(bookTitleStyle);
+        summaryTitleStyle.fontSize = 33;
+        summaryTitleStyle.alignment = TextAnchor.MiddleCenter;
+
+        summaryBodyStyle = new GUIStyle(bookBodyStyle);
+        summaryBodyStyle.fontSize = 16;
+        summaryBodyStyle.alignment = TextAnchor.UpperLeft;
+
+        summarySmallStyle = new GUIStyle(bookSmallStyle);
+        summarySmallStyle.fontSize = 13;
+        summarySmallStyle.fontStyle = FontStyle.Normal;
+        summarySmallStyle.alignment = TextAnchor.UpperLeft;
+
+        summaryButtonStyle = new GUIStyle(GUI.skin.button);
+        summaryButtonStyle.font = bookFont;
+        summaryButtonStyle.fontSize = 18;
+        summaryButtonStyle.fontStyle = FontStyle.Bold;
+        summaryButtonStyle.normal.textColor = new Color(0.30f, 0.12f, 0.06f);
+
+        summaryAccentStyle = new GUIStyle(bookTitleStyle);
+        summaryAccentStyle.fontSize = 22;
+        summaryAccentStyle.alignment = TextAnchor.MiddleLeft;
+        summaryAccentStyle.normal.textColor = new Color(0.50f, 0.13f, 0.05f);
+
+        summaryActionStyle = new GUIStyle(bookActionStyle);
+        summaryActionStyle.fontSize = 19;
     }
 
     void OnGUI()
@@ -643,129 +988,335 @@ public class GameFlow : MonoBehaviour
         if (!showHud) return;
         EnsureStyles();
 
-        if (state == State.Identifying) DrawIdentificationPanel();
-        if (state == State.Complete) DrawCompletePanel();
+        if (state == State.Identifying) DrawAtlas();
+        if (state == State.DaySummary) DrawSummary(false);
+        if (state == State.Final) DrawSummary(true);
+        if (state == State.Identified) DrawIdentifiedCard();
+        if (state == State.Closed || state == State.Opening || state == State.Inspecting ||
+            state == State.Taking || state == State.Cleaning || state == State.Returning)
+            DrawHud();
 
         if (messageTimer > 0f && !string.IsNullOrEmpty(message))
         {
-            var r = new Rect(Screen.width * 0.18f, 20f, Screen.width * 0.64f, 72f);
-            GUI.Box(r, GUIContent.none);
+            float w = Mathf.Min(Screen.width - 80f, 900f);
+            var r = new Rect(Screen.width * 0.5f - w * 0.5f, 18f, w, 64f);
+            GUI.color = new Color(0.06f, 0.045f, 0.03f, 0.78f);
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = Color.white;
             GUI.Label(new Rect(r.x + 12, r.y + 8, r.width - 24, r.height - 16), message, messageStyle);
         }
     }
 
-    void DrawStatusPanel()
+    void DrawHud()
     {
-        float w = 330f;
-        var r = new Rect(Screen.width - w - 16f, 16f, w, 158f);
-        GUI.Box(r, GUIContent.none, panelStyle);
+        float w = 350f;
+        var r = new Rect(Screen.width - w - 16f, 16f, w, 150f);
+        GUI.color = new Color(0.06f, 0.045f, 0.03f, 0.72f);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = Color.white;
         GUILayout.BeginArea(new Rect(r.x + 14, r.y + 12, r.width - 28, r.height - 24));
-        GUILayout.Label("РХЦ-7 · ПОДГОТОВКА", titleStyle);
-        GUILayout.Label("ОПРЕДЕЛЕНО: " + solved + " / " + bones.Length, bodyStyle);
-        GUILayout.Space(2);
+        GUILayout.Label("РХЦ-7 · ДЕНЬ " + currentDay, titleStyle);
+        GUILayout.Label("СМЕНА: " + solved + " / " + totalBones +
+                        "   ·   В ДЕНЬ: " + daySolved + " / " + dayPlan.Count, bodyStyle);
+        if (allScores.Count > 0)
+            GUILayout.Label("СРЕДНЯЯ ЧИСТОТА: " + Pct(Average(allScores)), smallStyle);
 
         switch (state)
         {
             case State.Closed:
-                GUILayout.Label("Ящик закрыт.", bodyStyle);
-                GUILayout.Label("ЛКМ по ящику — открыть.", bodyStyle);
+                GUILayout.Label("Ящик закрыт. ЛКМ по ящику — открыть.", bodyStyle);
                 break;
             case State.Opening:
                 GUILayout.Label("Ящик открывается…", bodyStyle);
                 break;
             case State.Inspecting:
                 GUILayout.Label("Выберите кость в ящике.", bodyStyle);
-                if (hovered != null)
-                    GUILayout.Label("Наведено: " + hovered.partName, smallStyle);
+                if (hovered != null) GUILayout.Label("Наведено: " + hovered.partName, smallStyle);
                 break;
             case State.Taking:
                 GUILayout.Label("Кость переносится на стол.", bodyStyle);
                 break;
             case State.Cleaning:
-                GUILayout.Label("Очистите кость.", bodyStyle);
-                if (cleaning != null)
-                    GUILayout.Label("Очищено: " + (cleaning.TotalCleanFraction * 100f).ToString("F1") + "%" +
-                                    " · нужно " + (cleanThreshold * 100f).ToString("F0") + "%", smallStyle);
-                GUILayout.Label("Инструмент — на лотке справа.", smallStyle);
-                break;
-            case State.Identifying:
-                GUILayout.Label("Кость очищена.", bodyStyle);
-                GUILayout.Label("Определите вид справа.", bodyStyle);
-                break;
-            case State.Identified:
-                GUILayout.Label("Образец определён.", bodyStyle);
+                GUILayout.Label("ОЧИСТКА: " + Pct(currentCleanliness), titleStyle);
+                GUILayout.Label("Ниже " + Pct(noteThreshold) + " — «принято с замечанием».",
+                    smallStyle);
+                GUILayout.Label("ПКМ/СКМ — вращать · колесо — зум · R — сброс.", smallStyle);
+                GUILayout.Label("Закончили — откройте атлас (B или книга).", smallStyle);
                 break;
             case State.Returning:
                 GUILayout.Label("Возврат к ящику.", bodyStyle);
                 break;
-            case State.Complete:
-                GUILayout.Label("Все 3 образца определены.", bodyStyle);
-                break;
         }
         GUILayout.EndArea();
+
+        if (state == State.Cleaning)
+        {
+            var b = new Rect(Screen.width - 270f, Screen.height - 92f, 254f, 52f);
+            if (GUI.Button(b, "ОТКРЫТЬ АТЛАС  [B]", buttonStyle)) BeginBook();
+            var b2 = new Rect(Screen.width - 270f, Screen.height - 120f, 254f, 24f);
+            GUI.Label(b2, "чистота: " + Pct(currentCleanliness), smallStyle);
+        }
     }
 
-    void DrawIdentificationPanel()
+    // ------------------------------------------------------------- atlas UI
+
+    Texture2D AtlasTexture(string id)
     {
-        if (current == null) return;
-        float s = Mathf.Clamp(Screen.height / 1080f, 0.82f, 1.12f);
-        float w = 1010f * s;
-        float h = 610f * s;
-        var r = new Rect(Screen.width * 0.5f - w * 0.5f,
-                         Screen.height * 0.5f - h * 0.5f, w, h);
+        Texture2D tex;
+        if (atlasCache.TryGetValue(id, out tex)) return tex;
+        tex = Resources.Load<Texture2D>("Atlas/" + id);
+        atlasCache[id] = tex;
+        return tex;
+    }
 
-        GUI.color = new Color(0f, 0f, 0f, 0.40f);
-        GUI.DrawTexture(new Rect(r.x + 9, r.y + 12, r.width, r.height),
+    void DrawAtlas()
+    {
+        if (currentPage == null && current != null)
+            currentPage = BoneCatalog.Get(current.boneId);
+
+        float s = Mathf.Clamp(Screen.height / 1080f, 0.80f, 1.18f);
+        float w = Mathf.Min(Screen.width - 50f, 1280f * s);
+        float h = Mathf.Min(Screen.height - 50f, 780f * s);
+        var book = new Rect(Screen.width * 0.5f - w * 0.5f,
+                            Screen.height * 0.5f - h * 0.5f, w, h);
+
+        GUI.color = new Color(0f, 0f, 0f, 0.55f);
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = new Color(0.15f, 0.075f, 0.04f, 1f);
+        GUI.DrawTexture(new Rect(book.x - 8, book.y - 8, book.width + 16, book.height + 16),
             Texture2D.whiteTexture);
-        GUI.color = new Color(0.17f, 0.08f, 0.045f, 1f);
-        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = new Color(0.88f, 0.83f, 0.71f, 1f);
+        GUI.DrawTexture(book, Texture2D.whiteTexture);
+        GUI.color = Color.white;
 
-        var pages = new Rect(r.x + 25f * s, r.y + 30f * s,
-                             r.width - 50f * s, r.height - 55f * s);
-        GUI.color = new Color(0.86f, 0.80f, 0.66f, 1f);
-        GUI.DrawTexture(pages, Texture2D.whiteTexture);
+        var page = BoneCatalog.Pages[Mathf.Clamp(pageIndex, 0, BoneCatalog.Count - 1)];
 
-        float spineW = 16f * s;
-        float pageW = (pages.width - spineW) * 0.5f;
-        var left = new Rect(pages.x, pages.y, pageW, pages.height);
-        var right = new Rect(pages.x + pageW + spineW, pages.y, pageW, pages.height);
-        GUI.color = new Color(0.37f, 0.27f, 0.16f, 0.60f);
-        GUI.DrawTexture(new Rect(pages.center.x - spineW * 0.5f, pages.y,
-                                 spineW, pages.height), Texture2D.whiteTexture);
-        GUI.color = new Color(0.25f, 0.16f, 0.09f, 0.30f);
+        // Chapter tabs
+        float tabW = 220f * s;
+        var tabTrex = new Rect(book.x + 26f * s, book.y + 12f * s, tabW, 34f * s);
+        var tabTrike = new Rect(tabTrex.xMax + 10f * s, tabTrex.y, tabW, 34f * s);
+        GUI.color = page.chapter == BoneChapter.Trex
+            ? new Color(0.60f, 0.18f, 0.08f) : new Color(0.30f, 0.22f, 0.14f, 0.70f);
+        if (GUI.Button(tabTrex, "ГЛАВА I · ТИРАННОЗАВР", bookButtonStyle))
+            pageIndex = 0;
+        GUI.color = page.chapter == BoneChapter.Triceratops
+            ? new Color(0.60f, 0.18f, 0.08f) : new Color(0.30f, 0.22f, 0.14f, 0.70f);
+        if (GUI.Button(tabTrike, "ГЛАВА II · ТРИЦЕРАТОПС", bookButtonStyle))
+            pageIndex = FirstTrikePage();
+        GUI.color = Color.white;
+
+        GUI.Label(new Rect(book.xMax - 250f * s, book.y + 14f * s, 220f * s, 32f * s),
+            "СТРАНИЦА " + (pageIndex + 1) + " / " + BoneCatalog.Count, bookSmallStyle);
+
+        // Two pages
+        float spine = 14f * s;
+        float pageW = (book.width - 60f * s - spine) * 0.5f;
+        float pageY = book.y + 58f * s;
+        float pageH = book.height - 148f * s;
+        var left = new Rect(book.x + 26f * s, pageY, pageW, pageH);
+        var right = new Rect(left.xMax + spine, pageY, pageW, pageH);
+
+        GUI.color = new Color(0.37f, 0.27f, 0.16f, 0.55f);
+        GUI.DrawTexture(new Rect(left.xMax, pageY, spine, pageH), Texture2D.whiteTexture);
+        GUI.color = new Color(0.25f, 0.16f, 0.09f, 0.25f);
         GUI.DrawTexture(new Rect(left.x, left.y, 1, left.height), Texture2D.whiteTexture);
         GUI.DrawTexture(new Rect(right.xMax - 1, right.y, 1, right.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        GUI.Label(new Rect(pages.x, r.y + 5f * s, pages.width, 24f * s),
-            "ОПРЕДЕЛИТЕЛЬ КОСТЕЙ · " + current.partName.ToUpperInvariant(),
+        // Left: clean plate
+        float pad = 24f * s;
+        var plate = new Rect(left.x + pad, left.y + pad, left.width - pad * 2,
+                             left.height - pad * 2 - 26f * s);
+        DrawPhotoPlate(plate, AtlasTexture(page.id), 5f);
+        GUI.Label(new Rect(left.x + pad, left.yMax - 30f * s, left.width - pad * 2, 24f * s),
+            "ЧИСТЫЙ ОБРАЗЕЦ · " + page.SpeciesName, bookSmallStyle);
+
+        // Right: text
+        GUI.color = Color.white;
+        float x = right.x + pad;
+        float y = right.y + 18f * s;
+        float tw = right.width - pad * 2;
+        GUI.Label(new Rect(x, y, tw, 22f * s),
+            page.chapter == BoneChapter.Trex ? "ГЛАВА I · ТИРАННОЗАВР" : "ГЛАВА II · ТРИЦЕРАТОПС",
             bookSmallStyle);
+        y += 24f * s;
+        bookTitleStyle.fontSize = page.title.Length > 24 ? 20 : 25;
+        GUI.Label(new Rect(x, y, tw, 66f * s), page.title, bookTitleStyle);
+        y += 70f * s;
+        GUI.Label(new Rect(x, y, tw, 24f * s), page.latin + " · " + page.epoch, bookSmallStyle);
+        y += 32f * s;
+        GUI.Label(new Rect(x, y, tw, 190f * s), page.description, bookBodyStyle);
+        y += 196f * s;
 
-        SpeciesDefinition leftSpecies = speciesDefinitions != null && speciesDefinitions.Length > 0
-            ? speciesDefinitions[0] : null;
-        SpeciesDefinition rightSpecies = speciesDefinitions != null && speciesDefinitions.Length > 1
-            ? speciesDefinitions[1] : null;
-        DrawBookPage(left, leftSpecies);
-        DrawBookPage(right, rightSpecies);
-
-        float btnY = pages.yMax - 68f * s;
-        float btnW = pageW - 64f * s;
-        if (leftSpecies != null && GUI.Button(
-                new Rect(left.x + 32f * s, btnY, btnW, 48f * s),
-                "ЭТО " + leftSpecies.displayName, bookButtonStyle))
-            SubmitIdentification(leftSpecies.speciesValue);
-        if (rightSpecies != null && GUI.Button(
-                new Rect(right.x + 32f * s, btnY, btnW, 48f * s),
-                "ЭТО " + rightSpecies.displayName, bookButtonStyle))
-            SubmitIdentification(rightSpecies.speciesValue);
-
-        if (wrongAttempts > 0 && current != null &&
-            !string.IsNullOrEmpty(current.identificationHint))
+        if (page.reference)
         {
-            GUI.Label(new Rect(pages.x + 30f, btnY - 46f, pages.width - 60f, 38f),
-                "ПОДСКАЗКА: " + current.identificationHint.ToUpperInvariant(),
+            GUI.color = new Color(0.45f, 0.16f, 0.10f, 0.85f);
+            GUI.Label(new Rect(x, y, tw, 28f * s), "СПРАВОЧНАЯ СТРАНИЦА · В ЧИСТКУ НЕ ПОСТУПАЕТ",
+                bookSmallStyle);
+            GUI.color = Color.white;
+        }
+        else
+        {
+            GUI.Label(new Rect(x, y, tw, 26f * s), "СРАВНИТЕ ФОРМУ, КРАЯ И РЕЛЬЕФ КОСТИ.",
                 bookSmallStyle);
         }
+
+        float btnW = tw;
+        var identify = new Rect(x, right.yMax - 104f * s, btnW, 48f * s);
+        GUI.enabled = page.playable;
+        GUI.backgroundColor = new Color(0.55f, 0.18f, 0.08f);
+        if (GUI.Button(identify, "ОПРЕДЕЛИТЬ ЭТУ КОСТЬ", bookActionStyle))
+            SubmitPage(page);
+        GUI.enabled = true;
+
+        GUI.backgroundColor = new Color(0.33f, 0.23f, 0.15f);
+        var back = new Rect(x, right.yMax - 50f * s, btnW, 38f * s);
+        if (GUI.Button(back, "ВЕРНУТЬСЯ К ЧИСТКЕ  [ESC]", bookActionStyle))
+            ReturnToCleaning();
+        GUI.backgroundColor = Color.white;
+
+        // Navigation
+        float navY = book.yMax - 54f * s;
+        if (GUI.Button(new Rect(book.x + 26f * s, navY, 160f * s, 36f * s), "◀ НАЗАД", bookButtonStyle))
+            pageIndex = (pageIndex - 1 + BoneCatalog.Count) % BoneCatalog.Count;
+        if (GUI.Button(new Rect(book.xMax - 186f * s, navY, 160f * s, 36f * s), "ВПЕРЁД ▶", bookButtonStyle))
+            pageIndex = (pageIndex + 1) % BoneCatalog.Count;
+
+        // Contents
+        float cw = (book.width - 80f * s) / BoneCatalog.Count;
+        for (int i = 0; i < BoneCatalog.Count; i++)
+        {
+            var cr = new Rect(book.x + 40f * s + i * cw, book.yMax - 96f * s,
+                              cw - 2f, 24f * s);
+            GUI.color = i == pageIndex
+                ? new Color(0.62f, 0.18f, 0.07f)
+                : (BoneCatalog.Pages[i].chapter == BoneChapter.Trex
+                    ? new Color(0.32f, 0.23f, 0.14f, 0.70f)
+                    : new Color(0.31f, 0.34f, 0.23f, 0.70f));
+            if (GUI.Button(cr, (i + 1).ToString(), bookSmallStyle)) pageIndex = i;
+        }
+        GUI.color = Color.white;
+    }
+
+    int FirstTrikePage()
+    {
+        for (int i = 0; i < BoneCatalog.Count; i++)
+            if (BoneCatalog.Pages[i].chapter == BoneChapter.Triceratops) return i;
+        return 0;
+    }
+
+    void DrawIdentifiedCard()
+    {
+        if (currentPage == null) return;
+        float s = Mathf.Clamp(Screen.height / 1080f, 0.80f, 1.18f);
+        float w = 470f * s;
+        float h = 104f * s;
+        var card = new Rect(Screen.width * 0.5f - w * 0.5f,
+                            Screen.height - h - 34f * s, w, h);
+        GUI.color = new Color(0f, 0f, 0f, 0.30f);
+        GUI.DrawTexture(new Rect(card.x + 6, card.y + 8, card.width, card.height),
+            Texture2D.whiteTexture);
+        GUI.color = new Color(0.93f, 0.88f, 0.77f, 0.98f);
+        GUI.DrawTexture(card, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        GUILayout.BeginArea(new Rect(card.x + 18f * s, card.y + 10f * s,
+                                     card.width - 36f * s, card.height - 20f * s));
+        GUILayout.Label("БИРКА · " + currentPage.title.ToUpperInvariant(), bookSmallStyle);
+        GUILayout.Label(currentPage.SpeciesName + " · " + Pct(currentCleanliness),
+            summaryAccentStyle);
+        if (currentCleanliness < noteThreshold)
+            GUILayout.Label("ПРИНЯТО С ЗАМЕЧАНИЕМ", bookSmallStyle);
+        GUILayout.EndArea();
+    }
+
+    // ------------------------------------------------------------- summary UI
+
+    void DrawSummary(bool final)
+    {
+        float s = Mathf.Clamp(Screen.height / 1080f, 0.80f, 1.18f);
+        float w = Mathf.Min(Screen.width - 60f, 980f * s);
+        float h = Mathf.Min(Screen.height - 60f, 760f * s);
+        var panel = new Rect(Screen.width * 0.5f - w * 0.5f,
+                             Screen.height * 0.5f - h * 0.5f, w, h);
+
+        GUI.color = new Color(0f, 0f, 0f, 0.62f);
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = new Color(0.15f, 0.075f, 0.04f, 1f);
+        GUI.DrawTexture(new Rect(panel.x - 9, panel.y - 9, panel.width + 18, panel.height + 18),
+            Texture2D.whiteTexture);
+        GUI.color = new Color(0.89f, 0.84f, 0.72f, 1f);
+        GUI.DrawTexture(panel, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        float p = 38f * s;
+        GUILayout.BeginArea(new Rect(panel.x + p, panel.y + p, panel.width - p * 2,
+                                     panel.height - p * 2));
+
+        if (!final)
+        {
+            GUILayout.Label("ЗАКЛЮЧЕНИЕ ХРАНИТЕЛЯ", summaryTitleStyle);
+            GUILayout.Label("ДЕНЬ " + currentDay + " · СМЕНА ЗАВЕРШЕНА", bookSmallStyle);
+            GUILayout.Space(14f * s);
+            GUILayout.Label("Принято костей: " + daySolved + " из " + dayPlan.Count +
+                            "   ·   всего в коллекции: " + solved + " / " + totalBones,
+                summaryBodyStyle);
+            GUILayout.Label("Средняя чистота за день: " + Pct(dayAverage) +
+                            "   ·   за смену: " + Pct(allAverage), summaryBodyStyle);
+            GUILayout.Label("С замечанием за день: " + dayNotes +
+                            "   ·   ошибок за день: " + dayWrongAttempts, summaryBodyStyle);
+            GUILayout.Label("Ошибки определения за смену: " + allWrongAttempts, summaryBodyStyle);
+            GUILayout.Space(6f * s);
+            GUILayout.Label("ОЦЕНКА ДНЯ: " + Grade(dayAverage), summaryAccentStyle);
+            GUILayout.Space(12f * s);
+            GUILayout.Label("КОСТИ ЭТОГО ДНЯ", bookSmallStyle);
+            for (int i = 0; i < dayResults.Count; i++)
+                GUILayout.Label("• " + dayResults[i], summarySmallStyle);
+            GUILayout.Space(10f * s);
+
+            if (solved >= mainBones && solved < totalBones)
+            {
+                GUILayout.Label("ОСНОВНОЕ ПРОХОЖДЕНИЕ ЗАВЕРШЕНО · ОСТАЛОСЬ " +
+                                (totalBones - solved) + " КОСТИ", summaryAccentStyle);
+            }
+            GUILayout.Space(12f * s);
+            GUILayout.Label("Хранитель: ______________________", summarySmallStyle);
+            GUILayout.FlexibleSpace();
+            string button = solved >= totalBones
+                ? "ИТОГОВОЕ ЗАКЛЮЧЕНИЕ"
+                : (solved >= mainBones ? "ПРОДОЛЖИТЬ РАБОТУ · ОСТАВШИЕСЯ КОСТИ" : "СЛЕДУЮЩИЙ ДЕНЬ");
+            GUI.backgroundColor = new Color(0.55f, 0.18f, 0.08f);
+            if (GUILayout.Button(button, summaryActionStyle, GUILayout.Height(54f * s)))
+                NextDay();
+            GUI.backgroundColor = Color.white;
+        }
+        else
+        {
+            GUILayout.Label("СМЕНА ЗАВЕРШЕНА", summaryTitleStyle);
+            GUILayout.Label("ИТОГОВОЕ ЗАКЛЮЧЕНИЕ ХРАНИТЕЛЯ", bookSmallStyle);
+            GUILayout.Space(18f * s);
+            GUILayout.Label("Все " + totalBones + " костей очищены и определены.", summaryBodyStyle);
+            GUILayout.Label("Основное прохождение: " + mainBones + " костей.", summaryBodyStyle);
+            GUILayout.Label("Средняя чистота за смену: " + Pct(allAverage), summaryBodyStyle);
+            GUILayout.Label("Ошибки определения: " + allWrongAttempts +
+                            "   ·   с замечанием: " + allNotes, summaryBodyStyle);
+            GUILayout.Label("ОЦЕНКА: " + Grade(allAverage), summaryAccentStyle);
+            GUILayout.Space(18f * s);
+            GUILayout.Label("ИТОГОВЫЙ РАЗРЯД", bookSmallStyle);
+            GUILayout.Label(FinalRank(allAverage, allWrongAttempts), summaryAccentStyle);
+            GUILayout.Space(20f * s);
+            GUILayout.Label("Коллекция передана в фонд. Смена закрыта.", summaryBodyStyle);
+            GUILayout.Space(12f * s);
+            GUILayout.Label("Хранитель: ______________________", summarySmallStyle);
+            GUILayout.Label("ПЕЧАТЬ РХЦ-7 · ПРИНЯТО", summaryAccentStyle);
+            GUILayout.FlexibleSpace();
+            GUI.backgroundColor = new Color(0.55f, 0.18f, 0.08f);
+            if (GUILayout.Button("НАЧАТЬ ЗАНОВО", summaryActionStyle, GUILayout.Height(54f * s)))
+                Restart();
+            GUI.backgroundColor = Color.white;
+        }
+
+        GUILayout.EndArea();
     }
 
     static void DrawPhotoPlate(Rect rect, Texture2D photo, float border)
@@ -785,60 +1336,8 @@ public class GameFlow : MonoBehaviour
         GUI.color = new Color(0.93f, 0.88f, 0.77f, 1f);
         GUI.DrawTexture(new Rect(fit.x - 1f, fit.y - 1f,
             fit.width + 2f, fit.height + 2f), Texture2D.whiteTexture);
-        // A warm print tone keeps the archival photographs inside the paper palette.
         GUI.color = new Color(0.97f, 0.94f, 0.87f, 1f);
         GUI.DrawTexture(fit, photo, ScaleMode.StretchToFill);
         GUI.color = Color.white;
-    }
-
-    void DrawBookPage(Rect page, SpeciesDefinition species)
-    {
-        float pad = 26f;
-        if (species == null)
-        {
-            GUI.Label(new Rect(page.x + pad, page.y + 28f,
-                page.width - pad * 2, 40f), "НЕТ ДАННЫХ ВИДА", bookSmallStyle);
-            return;
-        }
-        GUI.Label(new Rect(page.x + pad, page.y + 12f, page.width - pad * 2, 18f),
-            species.pageEyebrow, bookSmallStyle);
-        GUI.Label(new Rect(page.x + pad, page.y + 31f, page.width - pad * 2, 34f),
-            species.pageTitle, bookTitleStyle);
-
-        float artH = species.extraArt != null ? 158f : 190f;
-        var artRect = new Rect(page.x + pad, page.y + 70f,
-                               page.width - pad * 2, artH);
-        DrawPhotoPlate(artRect, species.mainArt, 4f);
-        float descriptionY = page.y + 266f;
-        if (species.extraArt != null)
-        {
-            var extra = new Rect(page.x + page.width * 0.32f, artRect.yMax + 3f,
-                                 page.width * 0.36f, 90f);
-            DrawPhotoPlate(extra, species.extraArt, 3f);
-            descriptionY = page.y + 340f;
-        }
-        GUI.Label(new Rect(page.x + pad, descriptionY,
-                           page.width - pad * 2, 76f), species.description, bookBodyStyle);
-        GUI.color = new Color(0.28f, 0.18f, 0.10f, 0.35f);
-        GUI.DrawTexture(new Rect(page.x + pad, page.yMax - 91f,
-                                 page.width - pad * 2, 1), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-    }
-
-    void DrawCompletePanel()
-    {
-        float w = 500f;
-        var r = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height - 190f, w, 158f);
-        GUI.Box(r, GUIContent.none, panelStyle);
-        GUILayout.BeginArea(new Rect(r.x + 18, r.y + 16, r.width - 36, r.height - 32));
-        GUILayout.Label("ВСЕ 3 ОБРАЗЦА ОПРЕДЕЛЕНЫ", titleStyle);
-        GUILayout.Label("Tyrannosaurus rex и Triceratops horridus", bodyStyle);
-        GUILayout.Space(10);
-        if (GUILayout.Button("НАЧАТЬ ЗАНОВО", buttonStyle, GUILayout.Height(52)))
-        {
-            var scene = SceneManager.GetActiveScene();
-            SceneManager.LoadScene(scene.buildIndex >= 0 ? scene.buildIndex : 0);
-        }
-        GUILayout.EndArea();
     }
 }
