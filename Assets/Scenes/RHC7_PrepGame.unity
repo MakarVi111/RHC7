@@ -35497,9 +35497,9 @@ MonoBehaviour:
   bodyFont: {fileID: 11400000, guid: b9c1fb0ec039e3249997dba198b12c97, type: 2}
   smallFont: {fileID: 11400000, guid: b9c1fb0ec039e3249997dba198b12c97, type: 2}
   splashSeal: {fileID: 21300000, guid: 67a36235a5320084096854139293e3b0, type: 3}
-  splashViewPosition: {x: -5.8, y: 2.2, z: -3.6}
-  splashViewTarget: {x: 0.4, y: 1.02, z: 0.9}
-  splashFov: 55
+  splashViewPosition: {x: -6.35, y: 1.62, z: -4.05}
+  splashViewTarget: {x: 0.55, y: 1.22, z: 0.8}
+  splashFov: 64
   splashDuration: 5.4
 --- !u!4 &425492518
 Transform:
