@@ -32,12 +32,22 @@ namespace RHC7
         public TMP_FontAsset bodyFont;
         public TMP_FontAsset smallFont;
 
+        [Header("Splash")]
+        public Sprite splashSeal;
+        public Vector3 splashViewPosition = new Vector3(-5.8f, 2.2f, -3.6f);
+        public Vector3 splashViewTarget = new Vector3(0.4f, 1.02f, 0.9f);
+        public float splashFov = 55f;
+        public float splashDuration = 5.4f;
+
         private Canvas _canvas;
         private CanvasGroup _menuGroup;
+        private CanvasGroup _splashGroup;
+        private GameObject _splashRoot;
         private GameObject _settingsPanel;
         private GameObject _controlsPanel;
+        private GameObject _lorePanel;
         private Image _fade;
-        private bool _menuActive = true;
+        private bool _menuActive;
         private bool _busy;
         private Vector3 _basePosition;
         private Quaternion _baseRotation;
@@ -49,9 +59,23 @@ namespace RHC7
         private Button _fullscreenButton;
         private TMP_Text _fullscreenValue;
         private AudioSource _clickSource;
+        private AudioSource _splashAudio;
         private PrepNoteUI _prepNote;
         private int _qualityLevel;
         private bool _fullscreen;
+        private TextMeshProUGUI _splashTitle;
+        private TextMeshProUGUI _splashSubtitle;
+        private TextMeshProUGUI _splashLab;
+        private TextMeshProUGUI _splashStatus;
+        private TextMeshProUGUI _splashSkip;
+        private Image _splashSeal;
+        private Image _splashSealGlow;
+        private Image _splashLine;
+        private Image _splashProgressFill;
+        private bool _splashActive = true;
+        private bool _splashEnding;
+        private bool _skipSplash;
+        private float _splashElapsed;
 
         private static readonly Color Cream = new Color(0.92f, 0.87f, 0.73f, 1f);
         private static readonly Color Brass = new Color(0.72f, 0.55f, 0.29f, 1f);
@@ -84,6 +108,11 @@ namespace RHC7
             LoadSettings();
             BuildAudio();
             BuildUI();
+            BuildSplash();
+            _menuActive = false;
+            _menuGroup.alpha = 0f;
+            _menuGroup.interactable = false;
+            _menuGroup.blocksRaycasts = false;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
         }
@@ -92,19 +121,32 @@ namespace RHC7
         {
             if (menuCamera != null)
             {
-                menuCamera.transform.position = menuViewPosition;
-                menuCamera.transform.rotation = Quaternion.LookRotation((menuViewTarget - menuViewPosition).normalized);
-                menuCamera.fieldOfView = menuFov;
                 _basePosition = menuViewPosition;
                 _baseTarget = menuViewTarget;
-                _baseRotation = menuCamera.transform.rotation;
+                _baseRotation = Quaternion.LookRotation((menuViewTarget - menuViewPosition).normalized);
+                menuCamera.transform.position = splashViewPosition;
+                menuCamera.transform.rotation = Quaternion.LookRotation((splashViewTarget - splashViewPosition).normalized);
+                menuCamera.fieldOfView = splashFov;
             }
+            if (_splashAudio != null && _splashAudio.clip != null) _splashAudio.Play();
+            StartCoroutine(SplashRoutine());
         }
 
         private void Update()
         {
+            if (_splashActive && !_splashEnding)
+            {
+                _splashElapsed += Time.unscaledDeltaTime;
+                if (_splashElapsed > 0.9f &&
+                    (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape)))
+                    _skipSplash = true;
+                return;
+            }
             if (!_menuActive || _busy) return;
-            if (Input.GetKeyDown(KeyCode.Escape) && (_settingsPanel.activeSelf || _controlsPanel.activeSelf))
+            if (Input.GetKeyDown(KeyCode.Escape) &&
+                ((_settingsPanel != null && _settingsPanel.activeSelf) ||
+                 (_controlsPanel != null && _controlsPanel.activeSelf) ||
+                 (_lorePanel != null && _lorePanel.activeSelf)))
                 ClosePanels();
         }
 
@@ -148,6 +190,34 @@ namespace RHC7
             _clickSource.spatialBlend = 0f;
             _clickSource.volume = 0.30f;
             _clickSource.clip = CreateClickClip();
+
+            var splashGo = new GameObject("SplashAudio", typeof(AudioSource));
+            splashGo.transform.SetParent(transform, false);
+            _splashAudio = splashGo.GetComponent<AudioSource>();
+            _splashAudio.playOnAwake = false;
+            _splashAudio.spatialBlend = 0f;
+            _splashAudio.volume = 0.55f;
+            _splashAudio.clip = CreateSplashBoom();
+        }
+
+        private static AudioClip CreateSplashBoom()
+        {
+            const int rate = 44100;
+            int samples = Mathf.RoundToInt(rate * 2.2f);
+            float[] data = new float[samples];
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / rate;
+                float env = Mathf.Exp(-t * 2.1f) * Mathf.Clamp01(t * 18f);
+                float freq = Mathf.Lerp(58f, 32f, Mathf.Clamp01(t / 1.6f));
+                float tone = Mathf.Sin(2f * Mathf.PI * freq * t) * 0.55f
+                    + Mathf.Sin(2f * Mathf.PI * freq * 2f * t) * 0.16f;
+                float air = (Random.value * 2f - 1f) * Mathf.Exp(-t * 7f) * 0.06f;
+                data[i] = (tone * env + air) * 0.18f;
+            }
+            var clip = AudioClip.Create("RHC7_SplashBoom", samples, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
         }
 
         private static AudioClip CreateClickClip()
@@ -223,27 +293,29 @@ namespace RHC7
             subtitleRect.anchoredPosition = new Vector2(112f, -264f);
             subtitle.characterSpacing = 9f;
 
-            var description = CreateText(left, "Description", "ЛАБОРАТОРИЯ РЕСТАВРАЦИИ · 1934", ResolveFont(smallFont), 17f, Muted, TextAlignmentOptions.Left);
+            var description = CreateText(left, "Description", "РЕСТАВРАЦИОННЫЙ ХРАНИТЕЛЬНЫЙ ЦЕНТР № 7\nЛАБОРАТОРИЯ ПРЕПАРАЦИИ · 1934", ResolveFont(smallFont), 14f, Muted, TextAlignmentOptions.Left);
             var descRect = description.rectTransform;
             descRect.anchorMin = new Vector2(0f, 1f);
             descRect.anchorMax = new Vector2(0f, 1f);
             descRect.pivot = new Vector2(0f, 1f);
-            descRect.sizeDelta = new Vector2(620f, 30f);
-            descRect.anchoredPosition = new Vector2(112f, -310f);
-            description.characterSpacing = 3f;
+            descRect.sizeDelta = new Vector2(660f, 42f);
+            descRect.anchoredPosition = new Vector2(112f, -306f);
+            description.characterSpacing = 2f;
+            description.lineSpacing = -8f;
 
             var divider = CreateRect("Divider", left);
             divider.anchorMin = new Vector2(0f, 1f);
             divider.anchorMax = new Vector2(0f, 1f);
             divider.pivot = new Vector2(0f, 1f);
             divider.sizeDelta = new Vector2(190f, 2f);
-            divider.anchoredPosition = new Vector2(112f, -352f);
+            divider.anchoredPosition = new Vector2(112f, -362f);
             divider.gameObject.AddComponent<Image>().color = Brass;
 
-            CreateMenuButton(left, "Play", "НАЧАТЬ СМЕНУ", new Vector2(112f, -430f), StartGame);
-            CreateMenuButton(left, "Controls", "УПРАВЛЕНИЕ", new Vector2(112f, -512f), OpenControls);
-            CreateMenuButton(left, "Settings", "НАСТРОЙКИ", new Vector2(112f, -594f), OpenSettings);
-            CreateMenuButton(left, "Exit", "ВЫХОД", new Vector2(112f, -676f), QuitGame);
+            CreateMenuButton(left, "Play", "НАЧАТЬ СМЕНУ", new Vector2(112f, -414f), StartGame);
+            CreateMenuButton(left, "About", "О ЛАБОРАТОРИИ", new Vector2(112f, -488f), OpenLore);
+            CreateMenuButton(left, "Controls", "УПРАВЛЕНИЕ", new Vector2(112f, -562f), OpenControls);
+            CreateMenuButton(left, "Settings", "НАСТРОЙКИ", new Vector2(112f, -636f), OpenSettings);
+            CreateMenuButton(left, "Exit", "ВЫХОД", new Vector2(112f, -710f), QuitGame);
 
             var footer = CreateText(left, "Footer", "© 2026 · КОМАНДА 53842 · ПРОДВИНУТЫЙ УРОВЕНЬ", ResolveFont(smallFont), 14f, Muted, TextAlignmentOptions.Left);
             var footerRect = footer.rectTransform;
@@ -256,6 +328,7 @@ namespace RHC7
 
             BuildSettingsPanel(root);
             BuildControlsPanel(root);
+            BuildLorePanel(root);
             BuildFadeCanvas(canvasGo.transform);
         }
 
@@ -351,6 +424,54 @@ namespace RHC7
             _controlsPanel.SetActive(false);
         }
 
+        private void BuildLorePanel(RectTransform root)
+        {
+            _lorePanel = CreateModal(root, "LorePanel", new Vector2(820f, 580f), "О ЛАБОРАТОРИИ");
+            var panel = _lorePanel.transform.Find("Panel");
+
+            if (splashSeal != null)
+            {
+                var sealRect = CreateRect("LoreSeal", panel);
+                sealRect.anchorMin = new Vector2(0.5f, 0.5f);
+                sealRect.anchorMax = new Vector2(0.5f, 0.5f);
+                sealRect.pivot = new Vector2(0.5f, 0.5f);
+                sealRect.sizeDelta = new Vector2(104f, 104f);
+                sealRect.anchoredPosition = new Vector2(0f, 108f);
+                var sealImage = sealRect.gameObject.AddComponent<Image>();
+                sealImage.sprite = splashSeal;
+                sealImage.preserveAspect = true;
+                sealImage.raycastTarget = false;
+            }
+
+            var heading = CreateText(panel, "LoreHeading",
+                "РХЦ — РЕСТАВРАЦИОННЫЙ ХРАНИТЕЛЬНЫЙ ЦЕНТР № 7",
+                ResolveFont(bodyFont), 19f, Brass, TextAlignmentOptions.Center);
+            var headingRect = heading.rectTransform;
+            headingRect.anchorMin = new Vector2(0.5f, 0.5f);
+            headingRect.anchorMax = new Vector2(0.5f, 0.5f);
+            headingRect.pivot = new Vector2(0.5f, 0.5f);
+            headingRect.sizeDelta = new Vector2(700f, 40f);
+            headingRect.anchoredPosition = new Vector2(0f, 32f);
+
+            var body = CreateText(panel, "LoreBody",
+                "ЦЕНТР № 7 · ЛАБОРАТОРИЯ ПРЕПАРАЦИИ · 1934\n\n"
+                + "Мы готовим ископаемые остатки к музейному хранению:\n"
+                + "снимаем породу, укрепляем кость и определяем вид.",
+                ResolveFont(bodyFont), 18f, Cream, TextAlignmentOptions.Center);
+            var bodyRect = body.rectTransform;
+            bodyRect.anchorMin = new Vector2(0.5f, 0.5f);
+            bodyRect.anchorMax = new Vector2(0.5f, 0.5f);
+            bodyRect.pivot = new Vector2(0.5f, 0.5f);
+            bodyRect.sizeDelta = new Vector2(700f, 150f);
+            bodyRect.anchoredPosition = new Vector2(0f, -70f);
+            body.lineSpacing = 10f;
+
+            var back = CreateSmallButton(panel, "Back", "НАЗАД", new Vector2(0f, -225f), new Vector2(200f, 48f));
+            back.onClick.AddListener(() => { PlayClick(); ClosePanels(); });
+
+            _lorePanel.SetActive(false);
+        }
+
         private void BuildFadeCanvas(Transform parent)
         {
             var fadeCanvasGo = new GameObject("FadeCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -368,6 +489,253 @@ namespace RHC7
             _fade = fadeRect.gameObject.AddComponent<Image>();
             _fade.color = new Color(0f, 0f, 0f, 0f);
             _fade.raycastTarget = false;
+        }
+
+        private void BuildSplash()
+        {
+            var splashCanvasGo = new GameObject("SplashCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            splashCanvasGo.transform.SetParent(transform, false);
+            var canvas = splashCanvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 150;
+            var scaler = splashCanvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            var root = CreateRect("SplashRoot", splashCanvasGo.transform);
+            Stretch(root);
+            _splashRoot = root.gameObject;
+            _splashGroup = root.gameObject.AddComponent<CanvasGroup>();
+
+            var dim = CreateRect("SplashDim", root);
+            Stretch(dim);
+            var dimImage = dim.gameObject.AddComponent<Image>();
+            dimImage.color = new Color(0.008f, 0.012f, 0.010f, 0.52f);
+            dimImage.raycastTarget = true;
+
+            var vignette = CreateRect("SplashVignette", root);
+            Stretch(vignette);
+            var vignetteImage = vignette.gameObject.AddComponent<Image>();
+            vignetteImage.sprite = CreateVignetteSprite();
+            vignetteImage.color = Color.white;
+            vignetteImage.raycastTarget = false;
+
+            var topBar = CreateRect("TopBar", root);
+            topBar.anchorMin = new Vector2(0f, 1f);
+            topBar.anchorMax = new Vector2(1f, 1f);
+            topBar.pivot = new Vector2(0.5f, 1f);
+            topBar.sizeDelta = new Vector2(0f, 68f);
+            topBar.anchoredPosition = Vector2.zero;
+            var topImage = topBar.gameObject.AddComponent<Image>();
+            topImage.color = new Color(0f, 0f, 0f, 0.86f);
+            topImage.raycastTarget = false;
+
+            var bottomBar = CreateRect("BottomBar", root);
+            bottomBar.anchorMin = new Vector2(0f, 0f);
+            bottomBar.anchorMax = new Vector2(1f, 0f);
+            bottomBar.pivot = new Vector2(0.5f, 0f);
+            bottomBar.sizeDelta = new Vector2(0f, 68f);
+            bottomBar.anchoredPosition = Vector2.zero;
+            var bottomImage = bottomBar.gameObject.AddComponent<Image>();
+            bottomImage.color = new Color(0f, 0f, 0f, 0.86f);
+            bottomImage.raycastTarget = false;
+
+            var glowRect = CreateRect("SealGlow", root);
+            Centre(glowRect, new Vector2(300f, 300f), new Vector2(0f, 205f));
+            _splashSealGlow = glowRect.gameObject.AddComponent<Image>();
+            _splashSealGlow.sprite = splashSeal;
+            _splashSealGlow.color = new Color(1f, 0.78f, 0.40f, 0.18f);
+            _splashSealGlow.preserveAspect = true;
+            _splashSealGlow.raycastTarget = false;
+
+            var sealRect = CreateRect("Seal", root);
+            Centre(sealRect, new Vector2(238f, 238f), new Vector2(0f, 205f));
+            _splashSeal = sealRect.gameObject.AddComponent<Image>();
+            _splashSeal.sprite = splashSeal;
+            _splashSeal.color = new Color(1f, 1f, 1f, 0f);
+            _splashSeal.preserveAspect = true;
+            _splashSeal.raycastTarget = false;
+
+            _splashTitle = CreateText(root, "SplashTitle", "РХЦ-7", ResolveFont(titleFont), 136f, Cream, TextAlignmentOptions.Center);
+            Centre(_splashTitle.rectTransform, new Vector2(820f, 180f), new Vector2(0f, -28f));
+            _splashTitle.characterSpacing = 4f;
+
+            _splashSubtitle = CreateText(root, "SplashSubtitle", "РЕСТАВРАЦИОННЫЙ ХРАНИТЕЛЬНЫЙ ЦЕНТР", ResolveFont(smallFont), 23f, Brass, TextAlignmentOptions.Center);
+            Centre(_splashSubtitle.rectTransform, new Vector2(1100f, 40f), new Vector2(0f, -137f));
+            _splashSubtitle.characterSpacing = 7f;
+
+            _splashLab = CreateText(root, "SplashLab", "ЦЕНТР № 7 · ЛАБОРАТОРИЯ ПРЕПАРАЦИИ · 1934", ResolveFont(smallFont), 17f, Muted, TextAlignmentOptions.Center);
+            Centre(_splashLab.rectTransform, new Vector2(700f, 30f), new Vector2(0f, -176f));
+            _splashLab.characterSpacing = 3f;
+
+            var rule = CreateRect("SplashRule", root);
+            Centre(rule, new Vector2(240f, 2f), new Vector2(0f, -208f));
+            var ruleImage = rule.gameObject.AddComponent<Image>();
+            ruleImage.color = Brass;
+            ruleImage.raycastTarget = false;
+
+            _splashStatus = CreateText(root, "SplashStatus", "ИНИЦИАЛИЗАЦИЯ АРХИВА · 1934", ResolveFont(smallFont), 13f, Muted, TextAlignmentOptions.Center);
+            Centre(_splashStatus.rectTransform, new Vector2(600f, 24f), new Vector2(0f, -250f));
+            _splashStatus.characterSpacing = 2f;
+
+            var progressBack = CreateRect("SplashProgressBack", root);
+            Centre(progressBack, new Vector2(300f, 3f), new Vector2(0f, -278f));
+            var backImage = progressBack.gameObject.AddComponent<Image>();
+            backImage.color = new Color(0.22f, 0.20f, 0.15f, 1f);
+            backImage.raycastTarget = false;
+
+            var progressFill = CreateRect("SplashProgressFill", root);
+            progressFill.anchorMin = new Vector2(0.5f, 0.5f);
+            progressFill.anchorMax = new Vector2(0.5f, 0.5f);
+            progressFill.pivot = new Vector2(0f, 0.5f);
+            progressFill.sizeDelta = new Vector2(0f, 3f);
+            progressFill.anchoredPosition = new Vector2(-150f, -278f);
+            _splashProgressFill = progressFill.gameObject.AddComponent<Image>();
+            _splashProgressFill.color = Brass;
+            _splashProgressFill.raycastTarget = false;
+
+            _splashSkip = CreateText(root, "SplashSkip", "НАЖМИТЕ, ЧТОБЫ ПРОДОЛЖИТЬ", ResolveFont(smallFont), 14f, Muted, TextAlignmentOptions.Center);
+            var skipRect = _splashSkip.rectTransform;
+            skipRect.anchorMin = new Vector2(0.5f, 0f);
+            skipRect.anchorMax = new Vector2(0.5f, 0f);
+            skipRect.pivot = new Vector2(0.5f, 0f);
+            skipRect.sizeDelta = new Vector2(700f, 26f);
+            skipRect.anchoredPosition = new Vector2(0f, 82f);
+            _splashSkip.characterSpacing = 3f;
+            SetTextAlpha(_splashSkip, 0f);
+
+            SetTextAlpha(_splashTitle, 0f);
+            SetTextAlpha(_splashSubtitle, 0f);
+            SetTextAlpha(_splashLab, 0f);
+            SetTextAlpha(_splashStatus, 0f);
+            _splashLine = ruleImage;
+            _splashLine.rectTransform.localScale = new Vector3(0f, 1f, 1f);
+        }
+
+        private IEnumerator SplashRoutine()
+        {
+            if (_splashRoot == null) yield break;
+
+            _splashGroup.alpha = 1f;
+            _splashGroup.interactable = true;
+            _splashGroup.blocksRaycasts = true;
+            float duration = Mathf.Max(3.2f, splashDuration);
+            float t = 0f;
+
+            while (t < duration && !_skipSplash)
+            {
+                t += Time.unscaledDeltaTime;
+                _splashElapsed = t;
+
+                float sealT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.85f));
+                _splashSeal.color = new Color(1f, 1f, 1f, sealT);
+                _splashSealGlow.color = new Color(1f, 0.78f, 0.40f, sealT * 0.18f);
+                _splashSeal.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.88f, 1f, sealT);
+
+                float titleT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.35f) / 1.05f));
+                SetTextAlpha(_splashTitle, titleT);
+                _splashTitle.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.96f, 1f, titleT);
+
+                float lineT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 1.10f) / 1.0f));
+                _splashLine.rectTransform.localScale = new Vector3(lineT, 1f, 1f);
+                SetTextAlpha(_splashSubtitle, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 1.25f) / 0.9f)));
+                SetTextAlpha(_splashLab, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 1.65f) / 0.85f)));
+                SetTextAlpha(_splashStatus, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 1.95f) / 0.8f)));
+                SetTextAlpha(_splashSkip, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 2.55f) / 0.75f)));
+                _splashProgressFill.rectTransform.sizeDelta = new Vector2(300f * Mathf.Clamp01((t - 1.35f) / 2.4f), 3f);
+
+                if (menuCamera != null)
+                {
+                    float p = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.35f) / Mathf.Max(0.1f, duration - 0.9f)));
+                    Vector3 pos = Vector3.Lerp(splashViewPosition, menuViewPosition, p);
+                    Vector3 target = Vector3.Lerp(splashViewTarget, menuViewTarget, p);
+                    menuCamera.transform.position = pos;
+                    menuCamera.transform.rotation = Quaternion.Slerp(
+                        Quaternion.LookRotation((splashViewTarget - splashViewPosition).normalized),
+                        Quaternion.LookRotation((menuViewTarget - menuViewPosition).normalized), p);
+                    menuCamera.fieldOfView = Mathf.Lerp(splashFov, menuFov, p);
+                }
+                yield return null;
+            }
+
+            _splashEnding = true;
+            Vector3 fadeFrom = menuCamera != null ? menuCamera.transform.position : menuViewPosition;
+            Quaternion fadeFromRot = menuCamera != null ? menuCamera.transform.rotation : Quaternion.identity;
+            float fadeFromFov = menuCamera != null ? menuCamera.fieldOfView : menuFov;
+
+            float fade = 0.72f;
+            for (float f = 0f; f < fade; f += Time.unscaledDeltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(f / fade));
+                _splashGroup.alpha = 1f - k;
+                _menuGroup.alpha = k;
+                if (menuCamera != null)
+                {
+                    menuCamera.transform.position = Vector3.Lerp(fadeFrom, menuViewPosition, k);
+                    menuCamera.transform.rotation = Quaternion.Slerp(fadeFromRot, _baseRotation, k);
+                    menuCamera.fieldOfView = Mathf.Lerp(fadeFromFov, menuFov, k);
+                }
+                yield return null;
+            }
+
+            if (menuCamera != null)
+            {
+                menuCamera.transform.position = menuViewPosition;
+                menuCamera.transform.rotation = _baseRotation;
+                menuCamera.fieldOfView = menuFov;
+            }
+            _splashGroup.alpha = 0f;
+            _splashGroup.interactable = false;
+            _splashGroup.blocksRaycasts = false;
+            _splashRoot.SetActive(false);
+            _menuGroup.alpha = 1f;
+            _menuGroup.interactable = true;
+            _menuGroup.blocksRaycasts = true;
+            _splashActive = false;
+            _menuActive = true;
+        }
+
+        private static void SetTextAlpha(TMP_Text text, float alpha)
+        {
+            if (text == null) return;
+            Color c = text.color;
+            c.a = alpha;
+            text.color = c;
+        }
+
+        private static void Centre(RectTransform rect, Vector2 size, Vector2 position)
+        {
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+        }
+
+        private static Sprite CreateVignetteSprite()
+        {
+            const int size = 256;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.name = "SplashVignette";
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = ((float)x / (size - 1) - 0.5f) * 2f;
+                    float ny = ((float)y / (size - 1) - 0.5f) * 2f;
+                    float d = Mathf.Clamp01(Mathf.Sqrt(nx * nx + ny * ny) / 1.414f);
+                    float a = Mathf.Clamp01((d - 0.18f) / 0.82f);
+                    a = a * a * 0.82f;
+                    pixels[y * size + x] = new Color32(0, 0, 0, (byte)(a * 255f));
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
         }
 
         private GameObject CreateModal(RectTransform root, string name, Vector2 size, string title)
@@ -646,7 +1014,8 @@ namespace RHC7
 
         private void OpenSettings()
         {
-            _controlsPanel.SetActive(false);
+            if (_controlsPanel != null) _controlsPanel.SetActive(false);
+            if (_lorePanel != null) _lorePanel.SetActive(false);
             _settingsPanel.SetActive(true);
             _volumeSlider.SetValueWithoutNotify(AudioListener.volume);
             _volumeValue.text = Mathf.RoundToInt(AudioListener.volume * 100f) + "%";
@@ -656,14 +1025,23 @@ namespace RHC7
 
         private void OpenControls()
         {
-            _settingsPanel.SetActive(false);
+            if (_settingsPanel != null) _settingsPanel.SetActive(false);
+            if (_lorePanel != null) _lorePanel.SetActive(false);
             _controlsPanel.SetActive(true);
+        }
+
+        private void OpenLore()
+        {
+            if (_settingsPanel != null) _settingsPanel.SetActive(false);
+            if (_controlsPanel != null) _controlsPanel.SetActive(false);
+            if (_lorePanel != null) _lorePanel.SetActive(true);
         }
 
         private void ClosePanels()
         {
-            _settingsPanel.SetActive(false);
-            _controlsPanel.SetActive(false);
+            if (_settingsPanel != null) _settingsPanel.SetActive(false);
+            if (_controlsPanel != null) _controlsPanel.SetActive(false);
+            if (_lorePanel != null) _lorePanel.SetActive(false);
         }
 
         private void StartGame()
