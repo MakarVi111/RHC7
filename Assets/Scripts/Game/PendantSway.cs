@@ -1,12 +1,16 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace RHC7
 {
-    /// <summary>Very slow, tiny sway for the pendant lamps; moves shadows and makes the room feel alive.</summary>
+    /// <summary>Very slow, tiny sway for the pendant lamps; keeps the room alive without crawling shadows.</summary>
     public class PendantSway : MonoBehaviour
     {
         public float amplitude = 0.45f;
         public float speed = 0.11f;
+
+        [Tooltip("Keep the sway, but stop thin lamp parts from casting moving shadows over the room.")]
+        public bool disableChildShadows = true;
 
         private Quaternion _baseRotation;
         private float _seed;
@@ -15,6 +19,12 @@ namespace RHC7
         {
             _baseRotation = transform.localRotation;
             _seed = Random.value * 63f;
+
+            if (disableChildShadows)
+            {
+                foreach (var renderer in GetComponentsInChildren<Renderer>(true))
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
         }
 
         private void Update()

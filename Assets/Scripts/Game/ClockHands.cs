@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace RHC7
 {
@@ -8,6 +9,24 @@ namespace RHC7
         public Transform hourHand;
         public Transform minuteHand;
         public Transform secondHand;
+
+        [Tooltip("Moving hands cast ticking shadows on the clock face; keep the motion, drop those shadows.")]
+        public bool disableHandShadows = true;
+
+        private void Awake()
+        {
+            if (!disableHandShadows) return;
+            DisableShadows(hourHand);
+            DisableShadows(minuteHand);
+            DisableShadows(secondHand);
+        }
+
+        private static void DisableShadows(Transform hand)
+        {
+            if (hand == null) return;
+            foreach (var renderer in hand.GetComponentsInChildren<Renderer>(true))
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
 
         private void Update()
         {
