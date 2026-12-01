@@ -70,7 +70,7 @@ public class GameFlow : MonoBehaviour
     [Range(0.30f, 0.95f)] public float recommendationThreshold = 0.60f;
     [Range(0.10f, 0.80f)] public float noteThreshold = 0.50f;
     [Tooltip("Display scale for the scanned bones on the table and in the collection.")]
-    [Range(1f, 2f)] public float boneDisplayScale = 1.4f;
+    [Range(1f, 2.5f)] public float boneDisplayScale = 1.8f;
 
     [Header("HUD")]
     public bool showHud = true;

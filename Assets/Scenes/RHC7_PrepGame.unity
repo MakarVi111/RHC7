@@ -145793,7 +145793,7 @@ MonoBehaviour:
   totalBones: 14
   recommendationThreshold: 0.6
   noteThreshold: 0.5
-  boneDisplayScale: 1.4
+  boneDisplayScale: 1.8
   showHud: 1
 --- !u!4 &1676773093
 Transform:

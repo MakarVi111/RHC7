@@ -2242,7 +2242,6 @@ public static class PrepGameBuilder
         c.strength = 10f;
         c.minDistance = 0.28f;
         c.maxDistanceZoom = 3.0f;
-        c.autoCleanThreshold = 0.10f;
         c.enabled = false;
         return c;
     }

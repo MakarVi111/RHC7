@@ -36,8 +36,6 @@ public class BoneCleaningV2 : MonoBehaviour
     public float minDistance = 0.28f;
     public float maxDistanceZoom = 3.0f;
 
-    [Header("Progress")]
-    [Range(0.01f, 0.10f)] public float autoCleanThreshold = 0.04f;
 
     [Header("Read-only state")]
     [Range(0f, 1f)] public float dustRemaining = 1f;
@@ -1202,55 +1200,27 @@ public class BoneCleaningV2 : MonoBehaviour
         clayRemaining = initialClay > 0 ? (float)dg / initialClay : 0f;
         crustRemaining = initialCrust > 0 ? (float)db / initialCrust : 0f;
 
-        // Clay and matrix are the structural dirt. Dust is optional: it never
-        // blocks them, and any dust left at the end is whisked away silently.
-        if (!clayCleared && initialClay > 0 && clayRemaining <= autoCleanThreshold)
+        // No automatic layer completion: every speck of dirt has to be
+        // removed with the matching tool. A layer is marked done only when
+        // its vertex weights are actually zero.
+        bool clayDone = initialClay == 0 || dg == 0;
+        if (clayDone && !clayCleared)
         {
             clayCleared = true;
-            ClearLayer(1);
-            clayRemaining = 0f;
-            bool crustDoneNow = crustCleared || crustRemaining <= autoCleanThreshold;
-            ShowMessage(crustDoneNow
-                ? "ГЛИНА СНЯТА — КОСТЬ ЧИСТАЯ"
-                : "ГЛИНА СНЯТА — ТЕПЕРЬ МАТРИЦА");
+            ShowMessage("ГЛИНА СНЯТА");
         }
-
-        bool clayDone = clayCleared || clayRemaining <= autoCleanThreshold;
-        if (!crustCleared && initialCrust > 0 && crustRemaining <= autoCleanThreshold)
+        bool crustDone = initialCrust == 0 || db == 0;
+        if (crustDone && !crustCleared)
         {
             crustCleared = true;
-            ClearLayer(2);
-            crustRemaining = 0f;
-            bool clayDoneNow = clayCleared || clayRemaining <= autoCleanThreshold;
-            ShowMessage(clayDoneNow
-                ? "МАТРИЦА СНЯТА — КОСТЬ ЧИСТАЯ"
-                : "МАТРИЦА СНЯТА — ОСТАЛАСЬ ГЛИНА");
+            ShowMessage("МАТРИЦА СНЯТА");
         }
-
-        bool crustDone = crustCleared || crustRemaining <= autoCleanThreshold;
-        bool structuralDone = clayDone && crustDone;
-        if (!dustCleared && initialDust > 0 &&
-            (dustRemaining <= autoCleanThreshold || structuralDone))
+        bool dustDone = initialDust == 0 || dr == 0;
+        if (dustDone && !dustCleared)
         {
             dustCleared = true;
-            ClearLayer(0);
-            dustRemaining = 0f;
-            if (!structuralDone) ShowMessage("ПЫЛЬ СНЯТА");
+            ShowMessage("ПЫЛЬ СНЯТА");
         }
-    }
-
-    void ClearLayer(int channel)
-    {
-        for (int i = 0; i < weights.Length; i++)
-        {
-            Color32 c = weights[i];
-            if (channel == 0) c.r = 0;
-            else if (channel == 1) c.g = 0;
-            else c.b = 0;
-            weights[i] = c;
-        }
-        runtimeMesh.colors32 = weights;
-        runtimeMesh.UploadMeshData(false);
     }
 
     void ShowMessage(string text)
