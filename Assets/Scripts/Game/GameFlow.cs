@@ -69,6 +69,8 @@ public class GameFlow : MonoBehaviour
     public int totalBones = 14;
     [Range(0.30f, 0.95f)] public float recommendationThreshold = 0.60f;
     [Range(0.10f, 0.80f)] public float noteThreshold = 0.50f;
+    [Tooltip("Display scale for the scanned bones on the table and in the collection.")]
+    [Range(1f, 2f)] public float boneDisplayScale = 1.4f;
 
     [Header("HUD")]
     public bool showHud = true;
@@ -323,7 +325,7 @@ public class GameFlow : MonoBehaviour
             Vector3 pos = crateRoot != null ? crateRoot.position : new Vector3(2.3f, 0f, 0.4f);
             go.transform.position = new Vector3(pos.x + offset.x, 0.35f, pos.z + offset.y);
             go.transform.rotation = Quaternion.Euler(page.prepEuler);
-            go.transform.localScale = Vector3.one;
+            go.transform.localScale = Vector3.one * boneDisplayScale;
 
             var b = bone.WorldBounds();
             go.transform.position += Vector3.up * (0.28f - b.min.y);
@@ -667,7 +669,7 @@ public class GameFlow : MonoBehaviour
             Vector3 endPos = slot != null ? slot.position : current.transform.position;
             Quaternion endRot = (slot != null ? slot.rotation : Quaternion.identity) *
                                 Quaternion.Euler(page.prepEuler);
-            Vector3 endScale = Vector3.one;
+            Vector3 endScale = current.transform.localScale;
 
             Quaternion before = current.transform.rotation;
             current.transform.rotation = endRot;

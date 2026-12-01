@@ -1041,17 +1041,15 @@ public class BoneCleaningV2 : MonoBehaviour
         {
             case Tool.Dust:
                 dustRate = 1.70f;
-                // The brush is primarily for dust, but a slow clay scratch
-                // keeps the first drag visibly effective.
-                clayRate = 0.30f;
                 break;
             case Tool.Clay:
-                dustRate = 1.10f;
+                dustRate = 0f;
                 clayRate = 1.15f;
-                crustRate = 0.10f;
+                // Each layer needs its own tool: brush -> dust, scraper ->
+                // clay, chisel -> matrix.
                 break;
             case Tool.Crust:
-                dustRate = 0.85f;
+                dustRate = 0f;
                 clayRate = 0f;      // clay belongs to the scraper
                 crustRate = 0.75f;
                 break;
@@ -1232,14 +1230,13 @@ public class BoneCleaningV2 : MonoBehaviour
         }
 
         bool crustDone = crustCleared || crustRemaining <= autoCleanThreshold;
-        bool structuralDone = clayDone && crustDone;
         if (!dustCleared && initialDust > 0 &&
-            (dustRemaining <= autoCleanThreshold || structuralDone))
+            dustRemaining <= autoCleanThreshold)
         {
             dustCleared = true;
             ClearLayer(0);
             dustRemaining = 0f;
-            if (!structuralDone) ShowMessage("ПЫЛЬ СНЯТА");
+            ShowMessage("ПЫЛЬ СНЯТА");
         }
     }
 

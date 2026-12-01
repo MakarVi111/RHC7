@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &3339986370057620443
+--- !u!1 &7667992286014129348
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,9 +8,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 8114944927322797193}
-  - component: {fileID: 6545391345715044013}
-  - component: {fileID: 9027332601922088625}
+  - component: {fileID: 8078858610234422563}
+  - component: {fileID: 1009682878627414234}
+  - component: {fileID: 1880950223235292622}
   m_Layer: 0
   m_Name: trex_ilium_r
   m_TagString: Untagged
@@ -18,30 +18,30 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &8114944927322797193
+--- !u!4 &8078858610234422563
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3339986370057620443}
+  m_GameObject: {fileID: 7667992286014129348}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 3588290521732999963}
-  - {fileID: 440955558006793513}
+  - {fileID: 6059326350602857116}
+  - {fileID: 4429535350435357213}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &6545391345715044013
+--- !u!114 &1009682878627414234
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3339986370057620443}
+  m_GameObject: {fileID: 7667992286014129348}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c023e37ec0407749b594cfbdac9477f, type: 3}
@@ -57,18 +57,18 @@ MonoBehaviour:
   species: 0
   isSkull: 0
   prepEuler: {x: 8, y: 180, z: 0}
-  boneRenderer: {fileID: 2415908432731443316}
-  boneMesh: {fileID: 460476167859004606}
+  boneRenderer: {fileID: 4925849385600225779}
+  boneMesh: {fileID: 7185729201437664569}
   boneMaterial: {fileID: 2100000, guid: c723ecc557e4fbb4c83497aa825659c7, type: 2}
-  nameTag: {fileID: 6227339116433441769}
+  nameTag: {fileID: 7858143351242982621}
   identified: 0
---- !u!65 &9027332601922088625
+--- !u!65 &1880950223235292622
 BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3339986370057620443}
+  m_GameObject: {fileID: 7667992286014129348}
   m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2
@@ -83,13 +83,13 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.2884, y: 0.074816026, z: 0.2140664}
   m_Center: {x: 0, y: 0, z: 0}
---- !u!1001 &3910974175970757872
+--- !u!1001 &6025170111502323063
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 8114944927322797193}
+    m_TransformParent: {fileID: 8078858610234422563}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 4532f4dd7779b7142b59512be9bafd2f, type: 3}
       propertyPath: m_LocalPosition.x
@@ -144,33 +144,33 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 4532f4dd7779b7142b59512be9bafd2f, type: 3}
---- !u!33 &460476167859004606 stripped
-MeshFilter:
-  m_CorrespondingSourceObject: {fileID: -5754084199372789682, guid: 4532f4dd7779b7142b59512be9bafd2f, type: 3}
-  m_PrefabInstance: {fileID: 3910974175970757872}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &2415908432731443316 stripped
+--- !u!23 &4925849385600225779 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: 4532f4dd7779b7142b59512be9bafd2f, type: 3}
-  m_PrefabInstance: {fileID: 3910974175970757872}
+  m_PrefabInstance: {fileID: 6025170111502323063}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &3588290521732999963 stripped
+--- !u!4 &6059326350602857116 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 4532f4dd7779b7142b59512be9bafd2f, type: 3}
-  m_PrefabInstance: {fileID: 3910974175970757872}
+  m_PrefabInstance: {fileID: 6025170111502323063}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &6742540696642859455
+--- !u!33 &7185729201437664569 stripped
+MeshFilter:
+  m_CorrespondingSourceObject: {fileID: -5754084199372789682, guid: 4532f4dd7779b7142b59512be9bafd2f, type: 3}
+  m_PrefabInstance: {fileID: 6025170111502323063}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &7418582363158197899
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 8114944927322797193}
+    m_TransformParent: {fileID: 8078858610234422563}
     m_Modifications:
     - target: {fileID: 862899907947278934, guid: f8063df763441c84f8e482602e2bed12, type: 3}
       propertyPath: bone
       value: 
-      objectReference: {fileID: 6545391345715044013}
+      objectReference: {fileID: 1009682878627414234}
     - target: {fileID: 862899907947278934, guid: f8063df763441c84f8e482602e2bed12, type: 3}
       propertyPath: rise
       value: 0.075
@@ -265,15 +265,15 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f8063df763441c84f8e482602e2bed12, type: 3}
---- !u!4 &440955558006793513 stripped
+--- !u!4 &4429535350435357213 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6596867130765448342, guid: f8063df763441c84f8e482602e2bed12, type: 3}
-  m_PrefabInstance: {fileID: 6742540696642859455}
+  m_PrefabInstance: {fileID: 7418582363158197899}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &6227339116433441769 stripped
+--- !u!114 &7858143351242982621 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 862899907947278934, guid: f8063df763441c84f8e482602e2bed12, type: 3}
-  m_PrefabInstance: {fileID: 6742540696642859455}
+  m_PrefabInstance: {fileID: 7418582363158197899}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1

@@ -219,16 +219,17 @@ namespace RHC7.EditorTools
             slotRoot.localPosition = Vector3.zero;
 
             var slots = new List<Transform>();
-            for (int row = 0; row < 4; row++)
+            // Larger display bones: three broad columns, five shallow rows.
+            for (int row = 0; row < 5; row++)
             {
-                for (int col = 0; col < 4; col++)
+                for (int col = 0; col < 3; col++)
                 {
-                    var slot = new GameObject("FinishedSlot" + (row * 4 + col + 1)).transform;
+                    var slot = new GameObject("FinishedSlot" + (row * 3 + col + 1)).transform;
                     slot.SetParent(slotRoot, false);
                     slot.localPosition = new Vector3(
-                        -0.675f + col * 0.45f,
+                        -0.70f + col * 0.70f,
                         0.22f,
-                        -0.42f + row * 0.28f);
+                        -0.50f + row * 0.25f);
                     slot.localRotation = Quaternion.Euler(0f, 180f, 0f);
                     slots.Add(slot);
                 }
