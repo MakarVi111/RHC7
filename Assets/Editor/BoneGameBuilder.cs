@@ -7,7 +7,7 @@ using TMPro;
 namespace RHC7.EditorTools
 {
     /// <summary>
-    /// Builds the 14 cleanable bone prefabs from the hand-separated FBX scans,
+    /// Builds the 16 cleanable bone prefabs from the hand-separated FBX scans,
     /// creates the 16 collection slots and wires the GameFlow scene references.
     /// Run from the menu or automatically after the scans are imported.
     /// </summary>
@@ -168,6 +168,7 @@ namespace RHC7.EditorTools
             if (id.Contains("ilium")) return "Плоская пластина таза; сравните левую и правую.";
             if (id.Contains("femur")) return "Самая крупная кость задней конечности.";
             if (id.Contains("tibia")) return "Длинная кость голени; рядом видна тонкая малая берцовая.";
+            if (id.Contains("foot")) return "Стопа: плюсневые кости и фаланги; сравните левую и правую.";
             if (id.Contains("forelimb")) return "Передняя конечность собрана целиком: плечо, предплечье, кисть.";
             if (id.Contains("hindlimb")) return "Задняя конечность собрана целиком: бедро, голень, стопа.";
             return "Сверьтесь с атласом.";
@@ -219,17 +220,18 @@ namespace RHC7.EditorTools
             slotRoot.localPosition = Vector3.zero;
 
             var slots = new List<Transform>();
-            // Larger display bones: three broad columns, five shallow rows.
-            for (int row = 0; row < 5; row++)
+            // 16 collection slots: four columns by four rows. The fitter keeps
+            // every bone inside the crate walls even when the pile overlaps.
+            for (int row = 0; row < 4; row++)
             {
-                for (int col = 0; col < 3; col++)
+                for (int col = 0; col < 4; col++)
                 {
-                    var slot = new GameObject("FinishedSlot" + (row * 3 + col + 1)).transform;
+                    var slot = new GameObject("FinishedSlot" + (row * 4 + col + 1)).transform;
                     slot.SetParent(slotRoot, false);
                     slot.localPosition = new Vector3(
-                        -0.70f + col * 0.70f,
+                        -0.75f + col * 0.50f,
                         0.22f,
-                        -0.50f + row * 0.25f);
+                        -0.45f + row * 0.30f);
                     slot.localRotation = Quaternion.Euler(0f, 180f, 0f);
                     slots.Add(slot);
                 }
@@ -290,6 +292,9 @@ namespace RHC7.EditorTools
                 var pad = GameObject.Find("BonePadV2");
                 if (pad != null) gf.prepPad = pad.transform;
             }
+            gf.totalBones = BoneCatalog.PlayablePages().Length;
+            gf.mainBones = 12;
+            gf.bonesPerDay = 4;
             EditorUtility.SetDirty(gf);
         }
 

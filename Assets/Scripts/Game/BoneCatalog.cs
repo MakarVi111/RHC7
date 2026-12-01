@@ -42,7 +42,7 @@ public class BonePage
 }
 
 /// <summary>
-/// Single source of truth for the 22 atlas pages and the 14 cleanable bones.
+/// Single source of truth for the 22 atlas pages and the 16 cleanable bones.
 /// Atlas textures live in Resources/Atlas, bone prefabs in Resources/Bones.
 /// </summary>
 public static class BoneCatalog
@@ -74,6 +74,12 @@ public static class BoneCatalog
         Page("trex_tibia_r", BoneChapter.Trex, "Большая берцовая кость — правая",
             "Правая большеберцовая кость. Парная кость голени; вместе с бедренной и стопой образует рычаг задней конечности.",
             "БОЛЬШАЯ БЕРЦОВАЯ\nПРАВАЯ · ТИРАННОЗАВР", true, false, false, new Vector3(8f, 180f, 0f)),
+        Page("trex_foot_l", BoneChapter.Trex, "Стопа — левая",
+            "Левая стопа тираннозавра с плюсневыми костями и фалангами. Опорная кость задней конечности; сравните с правой стопой.",
+            "СТОПА\nЛЕВАЯ · ТИРАННОЗАВР", true, false, false, new Vector3(8f, 180f, 0f)),
+        Page("trex_foot_r", BoneChapter.Trex, "Стопа — правая",
+            "Правая стопа тираннозавра. Парная кость; вместе с левой стопой показывает, как вес тела передавался на пальцы.",
+            "СТОПА\nПРАВАЯ · ТИРАННОЗАВР", true, false, false, new Vector3(8f, 180f, 0f)),
         Page("trex_skeleton", BoneChapter.Trex, "Полный скелет",
             "Справочная страница: общий план скелета тираннозавра, пропорции черепа, таза, задних конечностей и хвоста.",
             "ПОЛНЫЙ СКЕЛЕТ\nТИРАННОЗАВР", false, true, false, Vector3.zero),
@@ -84,14 +90,8 @@ public static class BoneCatalog
             "Справочная страница: ребро грудной клетки. Показывает форму и изгиб рёберного каркаса.",
             "РЕБРО II\nТИРАННОЗАВР", false, true, false, Vector3.zero),
         Page("trex_rib_3", BoneChapter.Trex, "Ребро III",
-            "Справочная страница: небольшое ребро из переднего отдела грудной клетки.",
+            "Справочная страница: небольшое ребро из переднего отдела грудной клетки. В чистку не поступает.",
             "РЕБРО III\nТИРАННОЗАВР", false, true, false, Vector3.zero),
-        Page("trex_foot_l", BoneChapter.Trex, "Стопа — левая",
-            "Справочная страница: левая стопа с плюсневыми костями и фалангами. В чистку не поступает.",
-            "СТОПА\nЛЕВАЯ · ТИРАННОЗАВР", false, true, false, Vector3.zero),
-        Page("trex_foot_r", BoneChapter.Trex, "Стопа — правая",
-            "Справочная страница: правая стопа тираннозавра. Сравните с левой стопой.",
-            "СТОПА\nПРАВАЯ · ТИРАННОЗАВР", false, true, false, Vector3.zero),
 
         // ------------------------------------------------------ Triceratops
         Page("trike_skull", BoneChapter.Triceratops, "Череп с воротником",

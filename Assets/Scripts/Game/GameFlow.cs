@@ -67,7 +67,7 @@ public class GameFlow : MonoBehaviour
     [Header("Progress")]
     public int bonesPerDay = 4;
     public int mainBones = 12;
-    public int totalBones = 14;
+    public int totalBones = 16;
     [Range(0.30f, 0.95f)] public float recommendationThreshold = 0.60f;
     [Range(0.10f, 0.80f)] public float noteThreshold = 0.50f;
     [Tooltip("Display scale for the scanned bones on the table and in the collection.")]
