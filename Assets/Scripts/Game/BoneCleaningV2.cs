@@ -136,6 +136,11 @@ public class BoneCleaningV2 : MonoBehaviour
         (initialClay == 0 || clayCleared) &&
         (initialCrust == 0 || crustCleared);
 
+    // Layer-by-layer state for the first-bone tutorial.
+    public bool DustCleared => ready && (initialDust == 0 || dustCleared);
+    public bool ClayCleared => ready && (initialClay == 0 || clayCleared);
+    public bool CrustCleared => ready && (initialCrust == 0 || crustCleared);
+
     /// <summary>
     /// Point the cleaning rig at a new specimen. The previous runtime mesh stays
     /// with its bone, so a cleaned bone keeps its result if it comes back later.
@@ -184,6 +189,12 @@ public class BoneCleaningV2 : MonoBehaviour
     {
         tool = newTool;
         UpdateCursorColor();
+    }
+
+    /// <summary>Mouse-only way to restore the framed prep view.</summary>
+    public void ResetView()
+    {
+        ResetPose();
     }
 
     /// <summary>
@@ -435,7 +446,12 @@ public class BoneCleaningV2 : MonoBehaviour
         Vector3 e2 = c - a;
         Vector3 p = Vector3.Cross(dir, e2);
         float det = Vector3.Dot(e1, p);
-        if (Mathf.Abs(det) < 0.0000001f) return false;
+        // The specimen meshes are authored in millimetres and displayed at
+        // 1.8x through a 180x visual scale, so their local triangles are
+        // tiny. A fixed world-space epsilon rejects every one of them.
+        // Compare against the triangle's own size instead.
+        float areaScale = e1.magnitude * e2.magnitude;
+        if (areaScale < 1e-12f || Mathf.Abs(det) < 1e-7f * areaScale) return false;
         float inv = 1f / det;
         Vector3 tv = origin - a;
         float u = Vector3.Dot(tv, p) * inv;
@@ -780,7 +796,13 @@ public class BoneCleaningV2 : MonoBehaviour
         }
     }
 
-    bool TryGetCursorSurfaceHit(Ray ray, out Vector3 point, out Vector3 normal)
+    /// <summary>
+    /// Same forgiving hit used by cleaning: exact triangle first, then a
+    /// short probe around the pointer, then the nearest front-facing vertex.
+    /// The held tool uses this too, so it always sits on the spot that is
+    /// actually being cleaned.
+    /// </summary>
+    public bool TryGetCursorSurfaceHit(Ray ray, out Vector3 point, out Vector3 normal)
     {
         if (TryGetSurfaceHit(ray, out point, out normal)) return true;
 

@@ -66264,12 +66264,23 @@ MonoBehaviour:
   idleSwayDegrees: 1.2
   workBlendSharpness: 9
   followCursorOnBone: 1
-  contactClearance: 0.008
+  contactClearance: 0.003
+  hoverClearance: 0.035
+  contactBlendSharpness: 14
   minHeldDepth: 0.3
-  followSharpness: 22
-  scrubAmplitude: 0.0035
-  scrubSpeed: 42
-  scrubRoll: 2.5
+  followSharpness: 26
+  workFollowSharpness: 220
+  contactPitchDegrees:
+  - 34
+  - 18
+  - 12
+  contactRollDegrees:
+  - 0
+  - 13
+  - 8
+  surfaceScrubAmplitude: 0.01
+  surfaceScrubSpeed: 9
+  surfaceScrubRoll: 3
   flyDuration: 0.45
   returnDuration: 0.35
   arcHeight: 0.06
@@ -70995,7 +71006,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u041E\u041F\u0420\u0415\u0414\u0415\u041B\u0418\u0422\u0415\u041B\u042C"
+  m_text: "\u0410\u0422\u041B\u0410\u0421"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3e1a1c76f034f484fbbebaf421d7e24f, type: 2}
   m_sharedMaterial: {fileID: 541728257246100116, guid: 3e1a1c76f034f484fbbebaf421d7e24f, type: 2}
@@ -71022,8 +71033,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 36
-  m_fontSizeBase: 36
+  m_fontSize: 42
+  m_fontSizeBase: 42
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -71032,7 +71043,7 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_textAlignment: 65535
-  m_characterSpacing: 0
+  m_characterSpacing: 10
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
@@ -145795,6 +145806,7 @@ MonoBehaviour:
   noteThreshold: 0.5
   boneDisplayScale: 1.8
   showHud: 1
+  tutorialEnabled: 1
 --- !u!4 &1676773093
 Transform:
   m_ObjectHideFlags: 0
@@ -155760,7 +155772,6 @@ MonoBehaviour:
   zoomSmoothing: 12
   minDistance: 0.28
   maxDistanceZoom: 3
-  autoCleanThreshold: 0.1
   dustRemaining: 1
   clayRemaining: 1
   crustRemaining: 1

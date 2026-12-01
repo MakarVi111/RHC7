@@ -43,7 +43,7 @@ public class PrepNoteUI : MonoBehaviour
         if (paper == null) BuildPaper();
 
         float s = Mathf.Clamp(Screen.height / 1080f, 0.82f, 1.15f);
-        var note = new Rect(18f * s, 18f * s, 392f * s, 430f * s);
+        var note = new Rect(18f * s, 18f * s, 392f * s, 404f * s);
 
         // Paper with a soft shadow and two pieces of old tape.
         GUI.color = new Color(0f, 0f, 0f, 0.25f);
@@ -63,40 +63,21 @@ public class PrepNoteUI : MonoBehaviour
 
         GUI.Label(new Rect(x, y, w, 27), "ПАМЯТКА ПРЕПАРАТОРА", titleStyle);
         y += 25;
-        GUI.Label(new Rect(x, y, w, 18),
-            "РХЦ-7   ·   ОПРЕДЕЛЕНО: " + (flow != null ? flow.SolvedCount : 0) + " / " +
-            (flow != null ? flow.BoneCount : 3) + "   ·   1934",
-            subtitleStyle);
+        GUI.Label(new Rect(x, y, w, 18), "РХЦ-7   ·   1934", subtitleStyle);
         y += 21;
         DrawRoughLine(x, y, w, fadedInk);
         y += 10;
 
-        GameBone bone = flow != null ? flow.CurrentBone : null;
-        GUI.Label(new Rect(x, y, w, 22),
-            bone == null ? "ВОЗЬМИТЕ КОСТЬ ИЗ ЯЩИКА"
-                         : "ОБРАЗЕЦ: " + bone.partName.ToUpperInvariant(),
-            noteStyle);
-        y += 22;
-        GUI.Label(new Rect(x, y, w, 18),
-            "Порода определяется по книге после чистки.", smallStyle);
-        y += 27;
+        GUI.Label(new Rect(x, y, w, 20), "ЗАЖМИТЕ ЛКМ И ЧИСТИТЕ", noteStyle);
+        y += 28;
 
         DrawToolGuide(x, y, w);
         y += 188f;
 
-        if (cleaning != null && cleaning.IsReady && flow != null && flow.CurrentBone != null)
-            DrawProgress(x, y, w);
-        y += 28f;
-
-        if (flow != null && flow.IsBookReady)
-        {
-            GUI.Label(new Rect(x, y, w, 24),
-                "КОСТЬ ОЧИЩЕНА — ОТКРОЙТЕ КНИГУ", noteStyle);
-            y += 26f;
-        }
-
-        GUI.Label(new Rect(x, y, w, 36),
-            "ЛКМ (зажать) — чистить   ·   колесо — зум\nПКМ — вращать   ·   Q/E — крен",
+        GUI.Label(new Rect(x, y, w, 50),
+            "ЛКМ (зажать) — чистить   ·   колесо — зум\n" +
+            "ПКМ — вращать   ·   инструменты — на подносе\n" +
+            "Атлас — кнопка справа или книга",
             smallStyle);
     }
 
@@ -217,7 +198,7 @@ public class PrepNoteUI : MonoBehaviour
 
         smallStyle = new GUIStyle(GUI.skin.label);
         smallStyle.font = font;
-        smallStyle.fontSize = 11;
+        smallStyle.fontSize = 12;
         smallStyle.normal.textColor = fadedInk;
         smallStyle.wordWrap = true;
 

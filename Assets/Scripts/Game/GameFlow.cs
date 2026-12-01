@@ -75,6 +75,9 @@ public class GameFlow : MonoBehaviour
     [Header("HUD")]
     public bool showHud = true;
 
+    [Header("Tutorial")]
+    public bool tutorialEnabled = true;
+
     public GameBone CurrentBone { get { return current; } }
     public int SolvedCount { get { return solved; } }
     public int BoneCount { get { return totalBones; } }
@@ -101,6 +104,7 @@ public class GameFlow : MonoBehaviour
     int dayWrongAttempts;
     int currentDay = 1;
     float currentCleanliness;
+    bool cleanAnnounced;
     float identifiedDwell;
     float messageTimer;
     string message = "";
@@ -148,6 +152,14 @@ public class GameFlow : MonoBehaviour
     GUIStyle bookTitleStyle, bookBodyStyle, bookSmallStyle, bookButtonStyle, bookActionStyle;
     GUIStyle summaryTitleStyle, summaryBodyStyle, summarySmallStyle, summaryButtonStyle, summaryAccentStyle, summaryActionStyle;
     bool stylesReady;
+
+    bool tutorialActive;
+    bool tutorialComplete;
+    bool tutorialHintRevealed;
+    int tutorialStage;
+    float tutorialStageTime;
+    GUIStyle tutorialTitleStyle, tutorialBodyStyle, tutorialSmallStyle;
+    GUIStyle tutorialButtonStyle, tutorialHintStyle, tutorialPulseStyle;
 
     void Awake()
     {
@@ -206,6 +218,7 @@ public class GameFlow : MonoBehaviour
         SetCamera(crateViewPosition, crateViewTarget, crateViewFov);
         SetLid(0f);
         ResetShift();
+        ShowMessage("ЩЁЛКНИТЕ ПО ЯЩИКУ, ЧТОБЫ ОТКРЫТЬ", 12f);
     }
 
     void ResetShift()
@@ -220,6 +233,11 @@ public class GameFlow : MonoBehaviour
         allWrongAttempts = 0;
         solved = 0;
         currentDay = 1;
+        tutorialActive = false;
+        tutorialComplete = false;
+        tutorialHintRevealed = false;
+        tutorialStage = 0;
+        tutorialStageTime = 0f;
         StartDay();
     }
 
@@ -397,7 +415,15 @@ public class GameFlow : MonoBehaviour
 
             case State.Cleaning:
                 if (cleaning != null)
+                {
                     currentCleanliness = cleaning.TotalCleanFraction;
+                    if (!cleanAnnounced && cleaning.IsFullyClean)
+                    {
+                        cleanAnnounced = true;
+                        ShowMessage("КОСТЬ ОЧИЩЕНА · ОТКРОЙТЕ АТЛАС", 3.2f);
+                    }
+                }
+                if (tutorialActive) UpdateTutorialCleaning(dt);
                 if (Input.GetKeyDown(KeyCode.B) ||
                     (Input.GetMouseButtonDown(0) && BookClicked()))
                     BeginBook();
@@ -474,7 +500,7 @@ public class GameFlow : MonoBehaviour
         SetBonesPickable(false);
         if (crateLight != null) crateLight.enabled = true;
         MoveCamera(crateViewPosition, crateViewTarget, crateViewFov);
-        ShowMessage("ЯЩИК ОТКРЫТ · ВЫБЕРИТЕ КОСТЬ", 2f);
+        ShowMessage("ЯЩИК ОТКРЫТ · ВЫБЕРИТЕ КОСТЬ", 3.5f);
     }
 
     void UpdateLid(float dt)
@@ -504,6 +530,7 @@ public class GameFlow : MonoBehaviour
         current = bone;
         currentPage = BoneCatalog.Get(bone.boneId);
         currentCleanliness = 0f;
+        cleanAnnounced = false;
         hovered = null;
         hoverCrate = false;
         SetBonesPickable(false);
@@ -536,7 +563,7 @@ public class GameFlow : MonoBehaviour
         float clearance = Mathf.Max(0.75f, peakPivotY - Mathf.Min(startPivot.y, targetPos.y));
         StartBoneFlight(targetPos, prepRot, bone.transform.localScale, flightDuration, 0.18f, clearance);
         MoveCamera(prepViewPosition, prepViewTarget, prepViewFov);
-        ShowMessage(bone.partName.ToUpperInvariant() + " · ОЧИСТИТЕ ОБРАЗЕЦ", 2.2f);
+        ShowMessage("ОБРАЗЕЦ НА СТОЛЕ · СНИМИТЕ СЛОИ", 2.2f);
     }
 
     void FinishTake()
@@ -556,7 +583,57 @@ public class GameFlow : MonoBehaviour
         if (tools != null) tools.enabled = true;
         if (workLight != null) workLight.enabled = true;
         StartCoroutine(SelectDefaultTool());
-        ShowMessage("ЗАЖМИТЕ ЛКМ И ВЕДИТЕ ПО КОСТИ · 1/2/3 — ИНСТРУМЕНТ", 3.4f);
+
+        if (tutorialEnabled && !tutorialComplete && solved == 0)
+            StartTutorial();
+        else
+            ShowMessage("ЗАЖМИТЕ ЛКМ И ВЕДИТЕ ПО КОСТИ · ИНСТРУМЕНТЫ НА ПОДНОСЕ", 3.4f);
+    }
+
+    // ------------------------------------------------------------- tutorial
+
+    void StartTutorial()
+    {
+        tutorialActive = true;
+        tutorialComplete = false;
+        tutorialHintRevealed = false;
+        tutorialStage = 0;
+        tutorialStageTime = 0f;
+        ShowMessage("ОБУЧЕНИЕ · ЗАЖМИТЕ ЛКМ И СНИМИТЕ ПЫЛЬ КИСТЬЮ", 4f);
+    }
+
+    void UpdateTutorialCleaning(float dt)
+    {
+        if (!tutorialActive || cleaning == null) return;
+        tutorialStageTime += dt;
+
+        if (tutorialStage == 0 && cleaning.DustCleared)
+            AdvanceTutorial(1);
+        else if (tutorialStage == 1 && cleaning.ClayCleared)
+            AdvanceTutorial(2);
+        else if (tutorialStage == 2 && cleaning.CrustCleared)
+            AdvanceTutorial(3);
+    }
+
+    void AdvanceTutorial(int stage)
+    {
+        tutorialStage = stage;
+        tutorialStageTime = 0f;
+        if (stage == 1)
+            ShowMessage("ПЫЛЬ СНЯТА · ЩЁЛКНИТЕ ПО СКРЕБКУ НА ПОДНОСЕ", 3.4f);
+        else if (stage == 2)
+            ShowMessage("ГЛИНА СНЯТА · ЩЁЛКНИТЕ ПО ЗУБИЛУ С МОЛОТКОМ", 3.4f);
+        else if (stage == 3)
+            ShowMessage("КОСТЬ ОЧИЩЕНА · ОТКРОЙТЕ АТЛАС СПРАВА ВНИЗУ", 4f);
+    }
+
+    void SkipTutorial()
+    {
+        if (!tutorialActive) return;
+        tutorialActive = false;
+        tutorialComplete = true;
+        tutorialStage = 5;
+        ShowMessage("ОБУЧЕНИЕ ПРОПУЩЕНО · ДЕЙСТВУЙТЕ САМОСТОЯТЕЛЬНО", 3f);
     }
 
     System.Collections.IEnumerator SelectDefaultTool()
@@ -569,6 +646,11 @@ public class GameFlow : MonoBehaviour
     void BeginBook()
     {
         if (state != State.Cleaning || current == null) return;
+        if (tutorialActive && tutorialStage < 3)
+        {
+            ShowMessage("ОБУЧЕНИЕ · СНАЧАЛА СНИМИТЕ ВСЕ СЛОИ С КОСТИ", 3f);
+            return;
+        }
         if (cleaning != null)
         {
             currentCleanliness = cleaning.TotalCleanFraction;
@@ -582,7 +664,21 @@ public class GameFlow : MonoBehaviour
         if (workLight != null) workLight.enabled = false;
         state = State.Identifying;
         pageIndex = 0;
-        ShowMessage("АТЛАС · НАЙДИТЕ ЭТУ КОСТЬ", 2.4f);
+        if (tutorialActive)
+        {
+            tutorialStage = 4;
+            tutorialStageTime = 0f;
+            tutorialHintRevealed = false;
+            // Open the correct chapter, but not the exact page: the player
+            // still has to compare photographs and labels.
+            if (currentPage != null && currentPage.chapter == BoneChapter.Triceratops)
+                pageIndex = FirstTrikePage();
+            ShowMessage("ОБУЧЕНИЕ · НАЙДИТЕ ЭТУ КОСТЬ В АТЛАСЕ", 3.5f);
+        }
+        else
+        {
+            ShowMessage("АТЛАС · НАЙДИТЕ ЭТУ КОСТЬ", 2.4f);
+        }
     }
 
     void ReturnToCleaning()
@@ -597,7 +693,16 @@ public class GameFlow : MonoBehaviour
         if (tools != null) tools.enabled = true;
         if (workLight != null) workLight.enabled = true;
         StartCoroutine(SelectDefaultTool());
-        ShowMessage("ПРОДОЛЖАЙТЕ ЧИСТКУ", 2.0f);
+        if (tutorialActive && tutorialStage == 4)
+        {
+            tutorialStage = 3;
+            tutorialStageTime = 0f;
+            ShowMessage("ОБУЧЕНИЕ · ОТКРОЙТЕ АТЛАС, КОГДА БУДЕТЕ ГОТОВЫ", 2.5f);
+        }
+        else
+        {
+            ShowMessage("ПРОДОЛЖАЙТЕ ЧИСТКУ", 2.0f);
+        }
     }
 
     bool BookClicked()
@@ -630,6 +735,8 @@ public class GameFlow : MonoBehaviour
             return;
         }
 
+        bool tutorialWasActive = tutorialActive;
+
         if (page.id == current.boneId)
         {
             float score = Mathf.Clamp01(currentCleanliness);
@@ -647,7 +754,14 @@ public class GameFlow : MonoBehaviour
             state = State.Identified;
 
             string mark = score < noteThreshold ? "ПРИНЯТО С ЗАМЕЧАНИЕМ" : "ВЕРНО";
-            ShowMessage(mark + " · " + page.title.ToUpperInvariant() + " · " + Pct(score), 3.0f);
+            if (tutorialWasActive)
+            {
+                tutorialActive = false;
+                tutorialComplete = true;
+                tutorialStage = 5;
+                mark = "ОБУЧЕНИЕ ЗАВЕРШЕНО · " + mark;
+            }
+            ShowMessage(mark + " · " + page.title.ToUpperInvariant(), 3.6f);
 
             if (current.nameTag != null)
             {
@@ -688,8 +802,11 @@ public class GameFlow : MonoBehaviour
         {
             dayWrongAttempts++;
             allWrongAttempts++;
-            ShowMessage("НЕВЕРНО · " + page.title.ToUpperInvariant() +
-                        " · ИЩИТЕ ДРУГУЮ СТРАНИЦУ", 3.0f);
+            string wrong = "НЕВЕРНО · " + page.title.ToUpperInvariant() +
+                           " · ИЩИТЕ ДРУГУЮ СТРАНИЦУ";
+            if (tutorialWasActive && !string.IsNullOrEmpty(CurrentHint))
+                wrong += " · ПОДСКАЗКА: " + CurrentHint.ToUpperInvariant();
+            ShowMessage(wrong, tutorialWasActive ? 5.0f : 3.0f);
         }
     }
 
@@ -948,7 +1065,7 @@ public class GameFlow : MonoBehaviour
 
         bookButtonStyle = new GUIStyle(GUI.skin.button);
         bookButtonStyle.font = bookFont;
-        bookButtonStyle.fontSize = 17;
+        bookButtonStyle.fontSize = 15;
         bookButtonStyle.fontStyle = FontStyle.Bold;
         bookButtonStyle.alignment = TextAnchor.MiddleCenter;
         bookButtonStyle.normal.textColor = new Color(0.30f, 0.12f, 0.06f);
@@ -988,6 +1105,28 @@ public class GameFlow : MonoBehaviour
 
         summaryActionStyle = new GUIStyle(bookActionStyle);
         summaryActionStyle.fontSize = 19;
+
+        tutorialTitleStyle = new GUIStyle(titleStyle);
+        tutorialTitleStyle.fontSize = 16;
+        tutorialBodyStyle = new GUIStyle(bodyStyle);
+        tutorialBodyStyle.fontSize = 13;
+        tutorialBodyStyle.wordWrap = true;
+        tutorialSmallStyle = new GUIStyle(smallStyle);
+        tutorialSmallStyle.fontSize = 11;
+        tutorialSmallStyle.alignment = TextAnchor.MiddleCenter;
+        tutorialButtonStyle = new GUIStyle(GUI.skin.button);
+        tutorialButtonStyle.fontSize = 11;
+        tutorialButtonStyle.fontStyle = FontStyle.Bold;
+        tutorialButtonStyle.normal.textColor = new Color(0.95f, 0.88f, 0.72f);
+        tutorialHintStyle = new GUIStyle(GUI.skin.button);
+        tutorialHintStyle.font = bookFont;
+        tutorialHintStyle.fontSize = 13;
+        tutorialHintStyle.fontStyle = FontStyle.Bold;
+        tutorialHintStyle.normal.textColor = new Color(0.30f, 0.12f, 0.06f);
+        tutorialPulseStyle = new GUIStyle(titleStyle);
+        tutorialPulseStyle.fontSize = 12;
+        tutorialPulseStyle.alignment = TextAnchor.MiddleCenter;
+        tutorialPulseStyle.normal.textColor = new Color(1f, 0.84f, 0.48f);
     }
 
     void OnGUI()
@@ -998,10 +1137,10 @@ public class GameFlow : MonoBehaviour
         if (state == State.Identifying) DrawAtlas();
         if (state == State.DaySummary) DrawSummary(false);
         if (state == State.Final) DrawSummary(true);
-        if (state == State.Identified) DrawIdentifiedCard();
         if (state == State.Closed || state == State.Opening || state == State.Inspecting ||
             state == State.Taking || state == State.Cleaning || state == State.Returning)
             DrawHud();
+        if (state == State.Cleaning && tutorialActive) DrawTutorialCleaning();
 
         if (messageTimer > 0f && !string.IsNullOrEmpty(message))
         {
@@ -1016,56 +1155,128 @@ public class GameFlow : MonoBehaviour
 
     void DrawHud()
     {
-        float w = 350f;
-        float panelH = state == State.Cleaning ? 198f : 150f;
-        var r = new Rect(Screen.width - w - 16f, 16f, w, panelH);
-        GUI.color = new Color(0.06f, 0.045f, 0.03f, 0.72f);
-        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        // Deliberately minimal: the scene, the paper instruction note and the
+        // first-bone tutorial carry the information. Only the two functional
+        // controls remain on the player's screen.
+        if (state != State.Cleaning) return;
+
+        var b = new Rect(Screen.width - 270f, Screen.height - 92f, 254f, 52f);
+        if (GUI.Button(b, "ОТКРЫТЬ АТЛАС", buttonStyle)) BeginBook();
+
+        var reset = new Rect(Screen.width - 270f, Screen.height - 160f, 254f, 28f);
+        GUI.backgroundColor = new Color(0.33f, 0.23f, 0.15f);
+        if (GUI.Button(reset, "СБРОС ВИДА", tutorialButtonStyle) && cleaning != null)
+            cleaning.ResetView();
+        GUI.backgroundColor = Color.white;
+
+        if (cleaning != null && cleaning.IsFullyClean &&
+            !(tutorialActive && tutorialStage == 3))
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.5f);
+            DrawPulseOutline(new Rect(b.x - 3, b.y - 3, b.width + 6, b.height + 6),
+                2f, new Color(1f, 0.72f, 0.28f, 0.35f + 0.45f * pulse));
+        }
+    }
+
+    // ------------------------------------------------------------- tutorial UI
+
+    void DrawTutorialCleaning()
+    {
+        float s = Mathf.Clamp(Screen.height / 1080f, 0.82f, 1.15f);
+        float w = Mathf.Min(Screen.width * 0.37f, 560f * s);
+        float h = 172f * s;
+        var card = new Rect(18f * s, Screen.height - h - 20f * s, w, h);
+
+        GUI.color = new Color(0f, 0f, 0f, 0.34f);
+        GUI.DrawTexture(new Rect(card.x + 5, card.y + 7, card.width, card.height),
+            Texture2D.whiteTexture);
+        GUI.color = new Color(0.075f, 0.05f, 0.032f, 0.92f);
+        GUI.DrawTexture(card, Texture2D.whiteTexture);
+        GUI.color = new Color(0.78f, 0.48f, 0.18f, 1f);
+        GUI.DrawTexture(new Rect(card.x, card.y, 4f * s, card.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
-        GUILayout.BeginArea(new Rect(r.x + 14, r.y + 12, r.width - 28, r.height - 24));
-        GUILayout.Label("РХЦ-7 · ДЕНЬ " + currentDay, titleStyle);
-        GUILayout.Label("СМЕНА: " + solved + " / " + totalBones +
-                        "   ·   В ДЕНЬ: " + daySolved + " / " + dayPlan.Count, bodyStyle);
-        if (allScores.Count > 0)
-            GUILayout.Label("СРЕДНЯЯ ЧИСТОТА: " + Pct(Average(allScores)), smallStyle);
 
-        switch (state)
-        {
-            case State.Closed:
-                GUILayout.Label("Ящик закрыт. ЛКМ по ящику — открыть.", bodyStyle);
-                break;
-            case State.Opening:
-                GUILayout.Label("Ящик открывается…", bodyStyle);
-                break;
-            case State.Inspecting:
-                GUILayout.Label("Выберите кость в ящике.", bodyStyle);
-                if (hovered != null) GUILayout.Label("Наведено: " + hovered.partName, smallStyle);
-                break;
-            case State.Taking:
-                GUILayout.Label("Кость переносится на стол.", bodyStyle);
-                break;
-            case State.Cleaning:
-                GUILayout.Label("ОЧИСТКА: " + Pct(currentCleanliness), titleStyle);
-                GUILayout.Label("Ниже " + Pct(noteThreshold) + " — «принято с замечанием».",
-                    smallStyle);
-                GUILayout.Label("Зажмите ЛКМ и ведите по кости.", bodyStyle);
-                GUILayout.Label("1 — пыль · 2 — глина · 3 — матрица.", smallStyle);
-                GUILayout.Label("ПКМ/СКМ — вращать · колесо — зум · R — сброс.", smallStyle);
-                GUILayout.Label("Закончили — откройте атлас (B или книга).", smallStyle);
-                break;
-            case State.Returning:
-                GUILayout.Label("Возврат к ящику.", bodyStyle);
-                break;
-        }
-        GUILayout.EndArea();
+        float x = card.x + 18f * s;
+        float y = card.y + 12f * s;
+        float tw = card.width - 36f * s;
 
-        if (state == State.Cleaning)
+        int step = Mathf.Clamp(tutorialStage, 0, 3) + 1;
+        GUI.Label(new Rect(x, y, tw - 112f * s, 24f * s),
+            "ОБУЧЕНИЕ · " + step + " / 4", tutorialTitleStyle);
+
+        string body;
+        if (tutorialStage == 0)
+            body = "Зажмите ЛКМ и проведите кистью по кости. Снимите слой пыли.";
+        else if (tutorialStage == 1)
+            body = "Пыль снята. Щёлкните по скребку на подносе справа и снимите глину.";
+        else if (tutorialStage == 2)
+            body = "Глина снята. Щёлкните по зубилу с молотком и снимайте матрицу.";
+        else
+            body = "Кость очищена. Откройте атлас кнопкой внизу справа или щёлкните по книге на столе.";
+        GUI.Label(new Rect(x, y + 28f * s, tw, 48f * s), body, tutorialBodyStyle);
+
+        float chipY = card.y + card.height - 38f * s;
+        float chipGap = 8f * s;
+        float chipW = (tw - chipGap * 2f) / 3f;
+        DrawTutorialChip(new Rect(x, chipY, chipW, 25f * s), "ПЫЛЬ",
+            cleaning != null && cleaning.DustCleared, tutorialStage == 0);
+        DrawTutorialChip(new Rect(x + chipW + chipGap, chipY, chipW, 25f * s), "ГЛИНА",
+            cleaning != null && cleaning.ClayCleared, tutorialStage == 1);
+        DrawTutorialChip(new Rect(x + (chipW + chipGap) * 2f, chipY, chipW, 25f * s), "МАТРИЦА",
+            cleaning != null && cleaning.CrustCleared, tutorialStage == 2);
+
+        GUI.backgroundColor = new Color(0.38f, 0.24f, 0.13f);
+        if (GUI.Button(new Rect(card.xMax - 112f * s, card.y + 10f * s,
+                                96f * s, 23f * s), "ПРОПУСТИТЬ", tutorialButtonStyle))
+            SkipTutorial();
+        GUI.backgroundColor = Color.white;
+
+        if (tutorialStage == 3)
         {
-            var b = new Rect(Screen.width - 270f, Screen.height - 92f, 254f, 52f);
-            if (GUI.Button(b, "ОТКРЫТЬ АТЛАС  [B]", buttonStyle)) BeginBook();
-            var b2 = new Rect(Screen.width - 270f, Screen.height - 120f, 254f, 24f);
-            GUI.Label(b2, "чистота: " + Pct(currentCleanliness), smallStyle);
+            var atlasButton = new Rect(Screen.width - 270f, Screen.height - 92f, 254f, 52f);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.5f);
+            GUI.color = new Color(1f, 0.72f, 0.28f, 0.45f + 0.45f * pulse);
+            GUI.DrawTexture(new Rect(atlasButton.x - 4, atlasButton.y - 4,
+                atlasButton.width + 8, 2), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(atlasButton.x - 4, atlasButton.yMax + 2,
+                atlasButton.width + 8, 2), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(atlasButton.x - 4, atlasButton.y - 4,
+                2, atlasButton.height + 8), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(atlasButton.xMax + 2, atlasButton.y - 4,
+                2, atlasButton.height + 8), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(atlasButton.x, atlasButton.y - 30f,
+                atlasButton.width, 24f), "НАЖМИТЕ СЮДА", tutorialPulseStyle);
         }
+    }
+
+    void DrawTutorialChip(Rect rect, string label, bool done, bool active)
+    {
+        Color bg = done
+            ? new Color(0.22f, 0.36f, 0.18f, 0.95f)
+            : (active ? new Color(0.55f, 0.30f, 0.10f, 0.95f)
+                      : new Color(0.18f, 0.14f, 0.10f, 0.90f));
+        GUI.color = bg;
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        if (active && !done)
+        {
+            GUI.color = new Color(1f, 0.72f, 0.32f, 0.90f);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2), Texture2D.whiteTexture);
+        }
+        GUI.color = Color.white;
+        GUI.Label(rect, done ? "✓ " + label : label, tutorialSmallStyle);
+    }
+
+    void DrawPulseOutline(Rect rect, float thickness, Color color)
+    {
+        GUI.color = color;
+        GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, thickness), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x, rect.yMax - thickness, rect.width, thickness),
+            Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x, rect.y, thickness, rect.height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.xMax - thickness, rect.y, thickness, rect.height),
+            Texture2D.whiteTexture);
+        GUI.color = Color.white;
     }
 
     // ------------------------------------------------------------- atlas UI
@@ -1102,7 +1313,7 @@ public class GameFlow : MonoBehaviour
         var page = BoneCatalog.Pages[Mathf.Clamp(pageIndex, 0, BoneCatalog.Count - 1)];
 
         // Chapter tabs
-        float tabW = 220f * s;
+        float tabW = 232f * s;
         var tabTrex = new Rect(book.x + 26f * s, book.y + 12f * s, tabW, 34f * s);
         var tabTrike = new Rect(tabTrex.xMax + 10f * s, tabTrex.y, tabW, 34f * s);
         GUI.color = page.chapter == BoneChapter.Trex
@@ -1117,6 +1328,17 @@ public class GameFlow : MonoBehaviour
 
         GUI.Label(new Rect(book.xMax - 250f * s, book.y + 14f * s, 220f * s, 32f * s),
             "СТРАНИЦА " + (pageIndex + 1) + " / " + BoneCatalog.Count, bookSmallStyle);
+
+        if (tutorialActive && tutorialStage == 4 && currentPage != null)
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.5f);
+            Rect correctTab = currentPage.chapter == BoneChapter.Trex ? tabTrex : tabTrike;
+            DrawPulseOutline(correctTab, 3f * s,
+                new Color(1f, 0.68f, 0.24f, 0.45f + 0.45f * pulse));
+            GUI.Label(new Rect(book.x + book.width * 0.5f - 150f * s,
+                book.y + 14f * s, 300f * s, 30f * s),
+                "ОБУЧЕНИЕ · 4 / 4", bookSmallStyle);
+        }
 
         // Two pages
         float spine = 14f * s;
@@ -1146,10 +1368,20 @@ public class GameFlow : MonoBehaviour
         float x = right.x + pad;
         float y = right.y + 18f * s;
         float tw = right.width - pad * 2;
-        GUI.Label(new Rect(x, y, tw, 22f * s),
-            page.chapter == BoneChapter.Trex ? "ГЛАВА I · ТИРАННОЗАВР" : "ГЛАВА II · ТРИЦЕРАТОПС",
-            bookSmallStyle);
-        y += 24f * s;
+        bool tutorialPage = tutorialActive && tutorialStage == 4;
+        if (tutorialPage)
+        {
+            GUI.Label(new Rect(x, y, tw, 22f * s),
+                "СРАВНИТЕ ФОРМУ, КРАЯ И ПОДПИСЬ НА СТРАНИЦЕ", bookSmallStyle);
+            y += 24f * s;
+        }
+        else
+        {
+            GUI.Label(new Rect(x, y, tw, 22f * s),
+                page.chapter == BoneChapter.Trex ? "ГЛАВА I · ТИРАННОЗАВР" : "ГЛАВА II · ТРИЦЕРАТОПС",
+                bookSmallStyle);
+            y += 24f * s;
+        }
         bookTitleStyle.fontSize = page.title.Length > 24 ? 20 : 25;
         GUI.Label(new Rect(x, y, tw, 66f * s), page.title, bookTitleStyle);
         y += 70f * s;
@@ -1165,6 +1397,21 @@ public class GameFlow : MonoBehaviour
                 bookSmallStyle);
             GUI.color = Color.white;
         }
+        else if (tutorialPage)
+        {
+            if (!tutorialHintRevealed)
+            {
+                if (GUI.Button(new Rect(x, y, 148f * s, 30f * s), "ПОДСКАЗКА", tutorialHintStyle))
+                    tutorialHintRevealed = true;
+                GUI.Label(new Rect(x + 158f * s, y, tw - 158f * s, 30f * s),
+                    "НЕ НАШЛИ? ОТКРОЙТЕ ПОДСКАЗКУ.", bookSmallStyle);
+            }
+            else
+            {
+                GUI.Label(new Rect(x, y, tw, 54f * s), "ПОДСКАЗКА: " + CurrentHint,
+                    bookBodyStyle);
+            }
+        }
         else
         {
             GUI.Label(new Rect(x, y, tw, 26f * s), "СРАВНИТЕ ФОРМУ, КРАЯ И РЕЛЬЕФ КОСТИ.",
@@ -1175,13 +1422,13 @@ public class GameFlow : MonoBehaviour
         var identify = new Rect(x, right.yMax - 104f * s, btnW, 48f * s);
         GUI.enabled = page.playable;
         GUI.backgroundColor = new Color(0.55f, 0.18f, 0.08f);
-        if (GUI.Button(identify, "ОПРЕДЕЛИТЬ ЭТУ КОСТЬ", bookActionStyle))
+        if (GUI.Button(identify, "ПОДТВЕРДИТЬ СТРАНИЦУ", bookActionStyle))
             SubmitPage(page);
         GUI.enabled = true;
 
         GUI.backgroundColor = new Color(0.33f, 0.23f, 0.15f);
         var back = new Rect(x, right.yMax - 50f * s, btnW, 38f * s);
-        if (GUI.Button(back, "ВЕРНУТЬСЯ К ЧИСТКЕ  [ESC]", bookActionStyle))
+        if (GUI.Button(back, "ВЕРНУТЬСЯ К ЧИСТКЕ", bookActionStyle))
             ReturnToCleaning();
         GUI.backgroundColor = Color.white;
 
@@ -1275,7 +1522,7 @@ public class GameFlow : MonoBehaviour
                             "   ·   за смену: " + Pct(allAverage), summaryBodyStyle);
             GUILayout.Label("С замечанием за день: " + dayNotes +
                             "   ·   ошибок за день: " + dayWrongAttempts, summaryBodyStyle);
-            GUILayout.Label("Ошибки определения за смену: " + allWrongAttempts, summaryBodyStyle);
+            GUILayout.Label("Ошибки сверки за смену: " + allWrongAttempts, summaryBodyStyle);
             GUILayout.Space(6f * s);
             GUILayout.Label("ОЦЕНКА ДНЯ: " + Grade(dayAverage), summaryAccentStyle);
             GUILayout.Space(12f * s);
@@ -1303,10 +1550,10 @@ public class GameFlow : MonoBehaviour
             GUILayout.Label("СМЕНА ЗАВЕРШЕНА", summaryTitleStyle);
             GUILayout.Label("ИТОГОВОЕ ЗАКЛЮЧЕНИЕ ХРАНИТЕЛЯ", bookSmallStyle);
             GUILayout.Space(18f * s);
-            GUILayout.Label("Все " + totalBones + " костей очищены и определены.", summaryBodyStyle);
+            GUILayout.Label("Все " + totalBones + " костей очищены и внесены в атлас.", summaryBodyStyle);
             GUILayout.Label("Основное прохождение: " + mainBones + " костей.", summaryBodyStyle);
             GUILayout.Label("Средняя чистота за смену: " + Pct(allAverage), summaryBodyStyle);
-            GUILayout.Label("Ошибки определения: " + allWrongAttempts +
+            GUILayout.Label("Ошибки сверки с атласом: " + allWrongAttempts +
                             "   ·   с замечанием: " + allNotes, summaryBodyStyle);
             GUILayout.Label("ОЦЕНКА: " + Grade(allAverage), summaryAccentStyle);
             GUILayout.Space(18f * s);

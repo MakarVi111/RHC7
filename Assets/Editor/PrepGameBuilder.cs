@@ -2064,7 +2064,7 @@ public static class PrepGameBuilder
             Cube("BookCorner", new Vector3(x * 0.157f, 0.012f, -0.14f + x * 0.115f),
                 new Vector3(0.045f, 0.014f, 0.045f), brass, lidPivot, false);
         }
-        AddWallText(lidPivot, "BookTitle", "ОПРЕДЕЛИТЕЛЬ",
+        AddWallText(lidPivot, "BookTitle", "АТЛАС",
             new Vector3(0f, 0.012f, -0.145f), Quaternion.Euler(90f, 0f, 0f),
             0.0045f, new Color(0.78f, 0.65f, 0.38f));
 

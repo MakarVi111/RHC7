@@ -45,12 +45,21 @@ public class ToolShelfInteraction : MonoBehaviour
 
     [Header("Contact with the specimen")]
     public bool followCursorOnBone = true;
-    public float contactClearance = 0.008f;
+    [Tooltip("Gap between the working tip and the bone while the mouse is held.")]
+    public float contactClearance = 0.003f;
+    [Tooltip("The tool hovers this far above the bone when the mouse is not held.")]
+    public float hoverClearance = 0.035f;
+    public float contactBlendSharpness = 14f;
     public float minHeldDepth = 0.30f;
-    public float followSharpness = 22f;
-    public float scrubAmplitude = 0.0035f;
-    public float scrubSpeed = 42f;
-    public float scrubRoll = 2.5f;
+    public float followSharpness = 26f;
+    public float workFollowSharpness = 220f;
+    [Tooltip("How steeply each tool meets the bone: brush, scraper, chisel.")]
+    public float[] contactPitchDegrees = new float[] { 34f, 18f, 12f };
+    public float[] contactRollDegrees = new float[] { 0f, 13f, 8f };
+    [Tooltip("Visible back-and-forth stroke along the bone surface.")]
+    public float surfaceScrubAmplitude = 0.010f;
+    public float surfaceScrubSpeed = 9f;
+    public float surfaceScrubRoll = 3f;
 
     [Header("Flight animation")]
     public float flyDuration = 0.45f;
@@ -78,6 +87,7 @@ public class ToolShelfInteraction : MonoBehaviour
     float workBlend;
     float strikePhase;
     float strikeImpact;
+    float contactBlend;
     bool wasWorking;
 
     void Start()
@@ -268,6 +278,12 @@ public class ToolShelfInteraction : MonoBehaviour
         bool working = selected >= 0 && cleaning != null && cleaning.IsCleaningNow;
         workBlend = Mathf.MoveTowards(workBlend, working ? 1f : 0f,
             dt * workBlendSharpness);
+        // The tool only touches the bone while the player is actually
+        // cleaning. At all other times it stays a few centimetres above the
+        // surface, so it can never cut through the mesh just by moving the
+        // mouse across it.
+        contactBlend = Mathf.MoveTowards(contactBlend, working ? 1f : 0f,
+            dt * contactBlendSharpness);
         if (working)
         {
             workTime += dt;
@@ -395,6 +411,7 @@ public class ToolShelfInteraction : MonoBehaviour
         selected = index;
         lastActive = index;
         workBlend = 0f;
+        contactBlend = 0f;
         workTime = 0f;
         wasWorking = false;
         strikePhase = index == 2 ? 0.45f : 0f;
@@ -448,7 +465,14 @@ public class ToolShelfInteraction : MonoBehaviour
                 }
                 else
                 {
-                    float k = 1f - Mathf.Exp(-followSharpness * step);
+                    // While the player holds LMB the pose is pinned to the
+                    // cursor. A smoothed tool can lag behind a fast stroke and
+                    // cut through a ridge, so contact frames snap exactly.
+                    bool touching = contactBlend > 0.55f &&
+                                    cleaning != null && cleaning.IsCleaningNow;
+                    float sharp = Mathf.Lerp(followSharpness, workFollowSharpness,
+                                             contactBlend);
+                    float k = touching ? 1f : 1f - Mathf.Exp(-sharp * step);
                     tools[i].position = Vector3.Lerp(tools[i].position, handPos, k);
                     tools[i].rotation = Quaternion.Slerp(tools[i].rotation, handRot, k);
                     tools[i].localScale = Vector3.Lerp(tools[i].localScale, handScale, k);
@@ -493,61 +517,75 @@ public class ToolShelfInteraction : MonoBehaviour
         float distance = Vector3.Distance(cam.transform.position, target);
         float reach = tipLocalZ[index] * Mathf.Max(0.01f, worldScale.z);
 
-        // When the cursor is over the specimen, place the working tip on the
-        // surface and pull the handle back toward the camera. This makes the
-        // tool read as actually touching the bone and stops it from sinking
-        // into the mesh when the camera zooms in.
+        // When the cursor is over the specimen, the tool works relative to
+        // the bone surface, not to the view ray. It approaches at a shallow
+        // angle with its working tip touching the surface, so the head lies
+        // flat on the bone like a real prep tool. While the mouse is not
+        // held the whole tool hovers above the surface and cannot intersect
+        // it.
         if (followCursorOnBone && cleaning != null && cleaning.IsReady &&
             cleaning.targetRenderer != null)
         {
             Ray ray = cam.ScreenPointToRay(Input.mousePosition);
-            if (cleaning.TryGetSurfaceHit(ray, out Vector3 surfacePoint, out Vector3 surfaceNormal))
+            if (cleaning.TryGetCursorSurfaceHit(ray, out Vector3 surfacePoint,
+                                                out Vector3 surfaceNormal))
             {
-                Vector3 tip = surfacePoint + surfaceNormal.normalized * contactClearance;
-                // Put the actual tip on the cursor, but hold the handle out to
-                // the lower-right so the shaft and hammer stay visible in
-                // profile instead of pointing straight into the camera.
-                Vector3 handAnchor = tip
-                    - cam.transform.forward * 0.16f
-                    + cam.transform.right * 0.10f
-                    - cam.transform.up * 0.08f;
-                Vector3 approach = tip - handAnchor;
-                if (approach.sqrMagnitude < 0.0001f) approach = cam.transform.forward;
-                approach.Normalize();
+                Vector3 n = surfaceNormal.normalized;
+                if (n.sqrMagnitude < 0.0001f) n = -cam.transform.forward;
 
-                position = tip - approach * (reach + contactClearance);
-                rotation = Quaternion.LookRotation(approach, cam.transform.up)
-                           * ToolEuler(index);
+                // Sweep the tool across the screen from the lower-right, but
+                // keep its stroke in the bone's tangent plane. This is what
+                // makes the scraping read as work on the bone instead of a
+                // tool poking into it.
+                Vector3 tangent = Vector3.ProjectOnPlane(-cam.transform.right, n);
+                if (tangent.sqrMagnitude < 0.0001f)
+                    tangent = Vector3.ProjectOnPlane(cam.transform.up, n);
+                if (tangent.sqrMagnitude < 0.0001f)
+                    tangent = Vector3.Cross(n, Vector3.up);
+                tangent.Normalize();
 
-                // Distinct contact motions for each prep tool. The amplitudes
-                // stay inside the cleaning radius, so the visual tip remains
-                // on the same spot that the exact cursor raycast cleans.
+                float pitch = ContactPitch(index) * Mathf.Deg2Rad;
+                Vector3 forward = (tangent * Mathf.Cos(pitch) -
+                                   n * Mathf.Sin(pitch)).normalized;
+
+                float gap = Mathf.Lerp(hoverClearance, contactClearance, contactBlend);
+                float stroke = 0f;
+                float lift = 0f;
+                float roll = 0f;
+
                 if (index == 0)
                 {
-                    float s = Mathf.Sin(workTime * 10f);
-                    position += cam.transform.right * (s * 0.010f * workBlend);
-                    position += approach * (Mathf.Cos(workTime * 10f) * 0.003f * workBlend);
-                    rotation *= Quaternion.Euler(0f, 0f, s * 4f * workBlend);
+                    float s = Mathf.Sin(workTime * surfaceScrubSpeed);
+                    stroke = s * surfaceScrubAmplitude * workBlend * contactBlend;
+                    lift = Mathf.Abs(Mathf.Cos(workTime * surfaceScrubSpeed)) *
+                           0.0012f * workBlend * contactBlend;
+                    roll = s * surfaceScrubRoll * workBlend * contactBlend;
                 }
                 else if (index == 1)
                 {
-                    float s = Mathf.Sin(workTime * 7f);
-                    position += approach * (s * 0.008f * workBlend);
-                    position += surfaceNormal.normalized *
-                        (Mathf.Max(0f, -s) * 0.003f * workBlend);
-                    rotation *= Quaternion.Euler(s * 3f * workBlend, 0f, 0f);
+                    float s = Mathf.Sin(workTime * surfaceScrubSpeed * 0.72f);
+                    stroke = s * surfaceScrubAmplitude * 1.25f * workBlend * contactBlend;
+                    lift = Mathf.Abs(Mathf.Cos(workTime * surfaceScrubSpeed * 0.72f)) *
+                           0.0009f * workBlend * contactBlend;
+                    roll = s * surfaceScrubRoll * 1.3f * workBlend * contactBlend;
                 }
                 else
                 {
-                    // Hammer impact drives the chisel a few millimetres forward,
-                    // with a short vibration rather than a continuous scrub.
-                    position += approach * (0.003f * strikeImpact);
-                    position += cam.transform.up *
-                        (Mathf.Sin(Time.time * 95f) * 0.0015f * strikeImpact);
-                    rotation *= Quaternion.Euler(
-                        strikeImpact * 1.2f, 0f, strikeImpact * 0.8f);
+                    // The chisel is struck, not dragged. It stays on the spot
+                    // and only shivers with the hammer, never pushing through
+                    // the bone.
+                    stroke = Mathf.Sin(Time.time * 95f) * 0.0012f * strikeImpact;
+                    lift = 0.0009f * strikeImpact;
+                    roll = Mathf.Sin(Time.time * 80f) * 0.9f * strikeImpact;
                 }
-                ApplyIdleSway(index, ref position, ref rotation, 0.30f);
+
+                Vector3 anchor = surfacePoint + n * (gap + lift) + tangent * stroke;
+                position = anchor - forward * reach;
+                rotation = Quaternion.LookRotation(forward, n)
+                           * Quaternion.Euler(0f, 0f, ContactRoll(index) + roll);
+
+                ApplyIdleSway(index, ref position, ref rotation,
+                    Mathf.Lerp(0.40f, 0.12f, contactBlend));
                 return;
             }
         }
@@ -588,6 +626,18 @@ public class ToolShelfInteraction : MonoBehaviour
             Mathf.Sin(phase * 1.15f) * degrees,
             Mathf.Cos(phase * 1.40f) * degrees * 0.65f,
             Mathf.Sin(phase * 1.65f + 0.4f) * degrees);
+    }
+
+    float ContactPitch(int index)
+    {
+        return contactPitchDegrees != null && index < contactPitchDegrees.Length
+            ? contactPitchDegrees[index] : 20f;
+    }
+
+    float ContactRoll(int index)
+    {
+        return contactRollDegrees != null && index < contactRollDegrees.Length
+            ? contactRollDegrees[index] : 0f;
     }
 
     Quaternion ToolEuler(int index)
