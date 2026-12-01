@@ -25,7 +25,7 @@ public class BoneCleaningV2 : MonoBehaviour
 
     [Header("Brush")]
     public Tool tool = Tool.Dust;
-    [Range(0.004f, 0.10f)] public float radiusWorld = 0.05f;
+    [Range(0.004f, 0.10f)] public float radiusWorld = 0.065f;
     [Range(0.1f, 20f)] public float strength = 8f;
     public float maxDistance = 6f;
 
@@ -771,6 +771,10 @@ public class BoneCleaningV2 : MonoBehaviour
         }
 
         UpdateCursor(hitPoint, hitNormal, CurrentRadius);
+        // A normal click is a short, visible dab. Holding LMB and dragging
+        // remains the main way to clean.
+        if (Input.GetMouseButtonDown(0))
+            CleanAtPoint(hitPoint, CurrentRadius, 0.12f);
         if (Input.GetMouseButton(0))
         {
             CleanAtPoint(hitPoint, CurrentRadius, Time.deltaTime);
@@ -796,6 +800,57 @@ public class BoneCleaningV2 : MonoBehaviour
                 Ray probe = cam.ScreenPointToRay(new Vector3(p.x, p.y, 0f));
                 if (TryGetSurfaceHit(probe, out point, out normal)) return true;
             }
+        }
+
+        // Last resort for holes, thin ribs and very small bones: snap to the
+        // nearest front-facing vertex under the ray. This keeps a click on
+        // the visible part of the scan useful even when the exact ray passes
+        // through an opening.
+        if (targetMesh == null || vertices == null || normals == null) return false;
+        Transform tr = targetMesh.transform;
+        Vector3 origin = ray.origin;
+        Vector3 dir = ray.direction.normalized;
+        float bestClean2 = 0.015f;  // ~12 cm around the cursor ray
+        float bestDirty2 = 0.030f;  // ~17 cm for a dirty patch
+        bool foundClean = false, foundDirty = false;
+        Vector3 cleanPoint = Vector3.zero, dirtyPoint = Vector3.zero;
+        Vector3 cleanNormal = Vector3.up, dirtyNormal = Vector3.up;
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            Vector3 wp = tr.TransformPoint(vertices[i]);
+            float t = Vector3.Dot(wp - origin, dir);
+            if (t <= 0f) continue;
+            Vector3 wn = tr.TransformDirection(normals[i]).normalized;
+            if (Vector3.Dot(wn, -dir) < 0.05f) continue;
+            float d2 = (wp - (origin + dir * t)).sqrMagnitude;
+            bool dirty = weights != null &&
+                (weights[i].r + weights[i].g + weights[i].b) > 0;
+            if (dirty && d2 < bestDirty2)
+            {
+                bestDirty2 = d2;
+                dirtyPoint = wp;
+                dirtyNormal = wn;
+                foundDirty = true;
+            }
+            else if (!dirty && d2 < bestClean2)
+            {
+                bestClean2 = d2;
+                cleanPoint = wp;
+                cleanNormal = wn;
+                foundClean = true;
+            }
+        }
+        if (foundDirty)
+        {
+            point = dirtyPoint;
+            normal = dirtyNormal;
+            return true;
+        }
+        if (foundClean)
+        {
+            point = cleanPoint;
+            normal = cleanNormal;
+            return true;
         }
         return false;
     }
@@ -1004,18 +1059,38 @@ public class BoneCleaningV2 : MonoBehaviour
         float amount = strength * Mathf.Max(0.0001f, dt) * 0.5f;
 
         bool changed = false;
+        // Scans are low-poly in places. If a click lands in the middle of a
+        // large triangle, no vertex may fall inside the brush radius. Keep the
+        // nearest dirty front-facing vertex as a fallback so a click on the
+        // bone always does something visible.
+        float nearestDirty2 = 0.040f; // 20 cm
+        int nearestDirty = -1;
         for (int i = 0; i < vertices.Length; i++)
         {
             float d2 = (vertices[i] - local).sqrMagnitude;
-            if (d2 > r2) continue;
             if (Vector3.Dot(normals[i], viewLocal) < 0.10f) continue;
+
+            Color32 c = weights[i];
+            bool removable =
+                (dustRate > 0f && c.r > 0) ||
+                (clayRate > 0f && c.g > 0) ||
+                (crustRate > 0f && c.b > 0);
+
+            if (d2 > r2)
+            {
+                if (removable && d2 < nearestDirty2)
+                {
+                    nearestDirty2 = d2;
+                    nearestDirty = i;
+                }
+                continue;
+            }
 
             float falloff = 1f - Mathf.Sqrt(d2) * invR;
             falloff = falloff * falloff * (3f - 2f * falloff);
             int dec = Mathf.RoundToInt(amount * falloff * 255f);
             if (dec <= 0) continue;
 
-            Color32 c = weights[i];
             bool touched = false;
 
             if (dustRate > 0f && c.r > 0)
@@ -1037,6 +1112,39 @@ public class BoneCleaningV2 : MonoBehaviour
 
             weights[i] = c;
             changed = true;
+        }
+
+        if (!changed && nearestDirty >= 0)
+        {
+            // The click landed in a large triangle / a hole. Clean a small
+            // patch of the nearest dirty front-facing vertices so the click
+            // always produces a visible result.
+            const float patchR2 = 0.040f; // 20 cm
+            const float patchR = 0.20f;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                float d2 = (vertices[i] - local).sqrMagnitude;
+                if (d2 > patchR2) continue;
+                if (Vector3.Dot(normals[i], viewLocal) < 0.10f) continue;
+                Color32 c = weights[i];
+                bool removable =
+                    (dustRate > 0f && c.r > 0) ||
+                    (clayRate > 0f && c.g > 0) ||
+                    (crustRate > 0f && c.b > 0);
+                if (!removable) continue;
+
+                float falloff = Mathf.Clamp01(1f - Mathf.Sqrt(d2) / patchR);
+                falloff = falloff * falloff * (3f - 2f * falloff);
+                int dec = Mathf.Max(1, Mathf.RoundToInt(amount * falloff * 255f));
+                if (dustRate > 0f && c.r > 0)
+                    c.r = (byte)Mathf.Max(0, c.r - Mathf.RoundToInt(dec * dustRate));
+                if (clayRate > 0f && c.g > 0)
+                    c.g = (byte)Mathf.Max(0, c.g - Mathf.RoundToInt(dec * clayRate));
+                if (crustRate > 0f && c.b > 0)
+                    c.b = (byte)Mathf.Max(0, c.b - Mathf.RoundToInt(dec * crustRate));
+                weights[i] = c;
+                changed = true;
+            }
         }
 
         if (changed)
