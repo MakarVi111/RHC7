@@ -96,7 +96,7 @@ public class PrepNoteUI : MonoBehaviour
         }
 
         GUI.Label(new Rect(x, y, w, 36),
-            "ЛКМ — чистить   ·   колесо — зум\nПКМ — вращать   ·   Q/E — крен",
+            "ЛКМ (зажать) — чистить   ·   колесо — зум\nПКМ — вращать   ·   Q/E — крен",
             smallStyle);
     }
 

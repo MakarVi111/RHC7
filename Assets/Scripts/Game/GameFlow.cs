@@ -554,14 +554,15 @@ public class GameFlow : MonoBehaviour
         if (tools != null) tools.enabled = true;
         if (workLight != null) workLight.enabled = true;
         StartCoroutine(SelectDefaultTool());
-        ShowMessage("АТЛАС — КЛАВИША B ИЛИ КЛИК ПО КНИГЕ", 3.0f);
+        ShowMessage("ЗАЖМИТЕ ЛКМ И ВЕДИТЕ ПО КОСТИ · 1/2/3 — ИНСТРУМЕНТ", 3.4f);
     }
 
     System.Collections.IEnumerator SelectDefaultTool()
     {
         yield return null;
         if (tools != null && state == State.Cleaning)
-            tools.Select(0, true);
+            tools.Select(1, true); // start with the clay scraper: the visible
+                                    // matrix is clay, so the first drag works.
     }
 
     void BeginBook()
@@ -1015,7 +1016,8 @@ public class GameFlow : MonoBehaviour
     void DrawHud()
     {
         float w = 350f;
-        var r = new Rect(Screen.width - w - 16f, 16f, w, 150f);
+        float panelH = state == State.Cleaning ? 198f : 150f;
+        var r = new Rect(Screen.width - w - 16f, 16f, w, panelH);
         GUI.color = new Color(0.06f, 0.045f, 0.03f, 0.72f);
         GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = Color.white;
@@ -1045,6 +1047,8 @@ public class GameFlow : MonoBehaviour
                 GUILayout.Label("ОЧИСТКА: " + Pct(currentCleanliness), titleStyle);
                 GUILayout.Label("Ниже " + Pct(noteThreshold) + " — «принято с замечанием».",
                     smallStyle);
+                GUILayout.Label("Зажмите ЛКМ и ведите по кости.", bodyStyle);
+                GUILayout.Label("1 — пыль · 2 — глина · 3 — матрица.", smallStyle);
                 GUILayout.Label("ПКМ/СКМ — вращать · колесо — зум · R — сброс.", smallStyle);
                 GUILayout.Label("Закончили — откройте атлас (B или книга).", smallStyle);
                 break;

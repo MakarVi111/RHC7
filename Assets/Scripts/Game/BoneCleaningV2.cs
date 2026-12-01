@@ -757,17 +757,14 @@ public class BoneCleaningV2 : MonoBehaviour
             progressTimer = 0f;
         }
 
-        if (rotating)
-        {
-            if (cursorRing != null) cursorRing.enabled = false;
-            return;
-        }
-
         var cam = Camera.main;
         if (cam == null) return;
 
+        // A little tolerance around the pointer makes thin bones, ribs and
+        // partly hollow scans much easier to work with. It also keeps the
+        // brush usable while the player is still holding RMB to turn the bone.
         Ray ray = cam.ScreenPointToRay(Input.mousePosition);
-        if (!TryGetSurfaceHit(ray, out Vector3 hitPoint, out Vector3 hitNormal))
+        if (!TryGetCursorSurfaceHit(ray, out Vector3 hitPoint, out Vector3 hitNormal))
         {
             if (cursorRing != null) cursorRing.enabled = false;
             return;
@@ -779,6 +776,28 @@ public class BoneCleaningV2 : MonoBehaviour
             CleanAtPoint(hitPoint, CurrentRadius, Time.deltaTime);
             IsCleaningNow = true;
         }
+    }
+
+    bool TryGetCursorSurfaceHit(Ray ray, out Vector3 point, out Vector3 normal)
+    {
+        if (TryGetSurfaceHit(ray, out point, out normal)) return true;
+
+        var cam = Camera.main;
+        if (cam == null) return false;
+
+        Vector2 mouse = Input.mousePosition;
+        float[] radii = { 5f, 10f, 16f, 24f, 32f };
+        for (int r = 0; r < radii.Length; r++)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI * 0.25f;
+                Vector2 p = mouse + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radii[r];
+                Ray probe = cam.ScreenPointToRay(new Vector3(p.x, p.y, 0f));
+                if (TryGetSurfaceHit(probe, out point, out normal)) return true;
+            }
+        }
+        return false;
     }
 
     void HandleBoneRotation()
@@ -967,10 +986,14 @@ public class BoneCleaningV2 : MonoBehaviour
         {
             case Tool.Dust:
                 dustRate = 1.70f;
+                // The brush is primarily for dust, but a slow clay scratch
+                // keeps the first drag visibly effective.
+                clayRate = 0.30f;
                 break;
             case Tool.Clay:
                 dustRate = 1.10f;
                 clayRate = 1.15f;
+                crustRate = 0.10f;
                 break;
             case Tool.Crust:
                 dustRate = 0.85f;
