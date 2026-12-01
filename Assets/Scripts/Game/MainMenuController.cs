@@ -364,7 +364,7 @@ namespace RHC7
             CreateMenuButton(left, "Settings", "НАСТРОЙКИ", new Vector2(112f, -636f), OpenSettings);
             CreateMenuButton(left, "Exit", "ВЫХОД", new Vector2(112f, -710f), QuitGame);
 
-            var footer = CreateText(left, "Footer", "© 2026 · КОМАНДА 53842 · ПРОДВИНУТЫЙ УРОВЕНЬ", ResolveFont(smallFont), 14f, Muted, TextAlignmentOptions.Left);
+            var footer = CreateText(left, "Footer", "© 2026 · IT KIDS · КОМАНДА 53842", ResolveFont(smallFont), 14f, Muted, TextAlignmentOptions.Left);
             var footerRect = footer.rectTransform;
             footerRect.anchorMin = new Vector2(0f, 0f);
             footerRect.anchorMax = new Vector2(0f, 0f);
