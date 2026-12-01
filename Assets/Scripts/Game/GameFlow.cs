@@ -563,8 +563,7 @@ public class GameFlow : MonoBehaviour
     {
         yield return null;
         if (tools != null && state == State.Cleaning)
-            tools.Select(1, true); // start with the clay scraper: the visible
-                                    // matrix is clay, so the first drag works.
+            tools.Select(0, true); // original 12fd172 cleaning order: brush first
     }
 
     void BeginBook()

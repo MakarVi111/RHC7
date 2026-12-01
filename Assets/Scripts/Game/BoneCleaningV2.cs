@@ -25,7 +25,7 @@ public class BoneCleaningV2 : MonoBehaviour
 
     [Header("Brush")]
     public Tool tool = Tool.Dust;
-    [Range(0.004f, 0.10f)] public float radiusWorld = 0.065f;
+    [Range(0.004f, 0.10f)] public float radiusWorld = 0.05f;
     [Range(0.1f, 20f)] public float strength = 8f;
     public float maxDistance = 6f;
 
@@ -1043,13 +1043,11 @@ public class BoneCleaningV2 : MonoBehaviour
                 dustRate = 1.70f;
                 break;
             case Tool.Clay:
-                dustRate = 0f;
+                dustRate = 1.10f;
                 clayRate = 1.15f;
-                // Each layer needs its own tool: brush -> dust, scraper ->
-                // clay, chisel -> matrix.
                 break;
             case Tool.Crust:
-                dustRate = 0f;
+                dustRate = 0.85f;
                 clayRate = 0f;      // clay belongs to the scraper
                 crustRate = 0.75f;
                 break;
@@ -1230,13 +1228,14 @@ public class BoneCleaningV2 : MonoBehaviour
         }
 
         bool crustDone = crustCleared || crustRemaining <= autoCleanThreshold;
+        bool structuralDone = clayDone && crustDone;
         if (!dustCleared && initialDust > 0 &&
-            dustRemaining <= autoCleanThreshold)
+            (dustRemaining <= autoCleanThreshold || structuralDone))
         {
             dustCleared = true;
             ClearLayer(0);
             dustRemaining = 0f;
-            ShowMessage("ПЫЛЬ СНЯТА");
+            if (!structuralDone) ShowMessage("ПЫЛЬ СНЯТА");
         }
     }
 
