@@ -32,6 +32,7 @@ public class GameFlow : MonoBehaviour
     public Transform prepPad;
     public Transform referenceBook;
     public Transform bookLid;
+    public Transform finishedCrate;
     public Transform[] finishedSlots;
     public LevelDefinition level;
     public Light crateLight;
@@ -181,6 +182,11 @@ public class GameFlow : MonoBehaviour
         }
         if (tools != null) tools.enabled = false;
         if (crateLight != null) crateLight.enabled = false;
+        if (finishedCrate == null)
+        {
+            var crate = GameObject.Find("FinishedCrate");
+            if (crate != null) finishedCrate = crate.transform;
+        }
         if (prepPad == null)
         {
             var pad = GameObject.Find("BonePadV2");
@@ -341,12 +347,13 @@ public class GameFlow : MonoBehaviour
 
             Vector2 offset = CrateOffset(i, n);
             Vector3 pos = crateRoot != null ? crateRoot.position : new Vector3(2.3f, 0f, 0.4f);
-            go.transform.position = new Vector3(pos.x + offset.x, 0.35f, pos.z + offset.y);
-            go.transform.rotation = Quaternion.Euler(page.prepEuler);
-            go.transform.localScale = Vector3.one * boneDisplayScale;
-
-            var b = bone.WorldBounds();
-            go.transform.position += Vector3.up * (0.28f - b.min.y);
+            Quaternion rot = Quaternion.Euler(page.prepEuler);
+            Vector3 scale = Vector3.one * boneDisplayScale;
+            Vector3 startPos = new Vector3(pos.x + offset.x, 0.35f, pos.z + offset.y);
+            FitBoneInsideCrate(bone, crateRoot, ref startPos, rot, ref scale);
+            go.transform.position = startPos;
+            go.transform.rotation = rot;
+            go.transform.localScale = scale;
             bone.SetPickable(false);
             dayBones.Add(bone);
             spawned.Add(go);
@@ -783,16 +790,7 @@ public class GameFlow : MonoBehaviour
             Quaternion endRot = (slot != null ? slot.rotation : Quaternion.identity) *
                                 Quaternion.Euler(page.prepEuler);
             Vector3 endScale = current.transform.localScale;
-
-            Quaternion before = current.transform.rotation;
-            current.transform.rotation = endRot;
-            Bounds b = current.WorldBounds();
-            current.transform.rotation = before;
-            // Put the bone's lowest point on the collection hay. The pivot
-            // can sit anywhere inside the mesh, so use the pivot-to-bottom
-            // distance rather than the world min of the pad pose.
-            float bottomOffset = Mathf.Max(0f, current.transform.position.y - b.min.y);
-            endPos.y = 0.18f + bottomOffset;
+            FitBoneInsideCrate(current, finishedCrate, ref endPos, endRot, ref endScale);
 
             StartBoneFlight(endPos, endRot, endScale, 1.0f, 0.12f, 0f);
             identifiedDwell = 2.4f;
@@ -808,6 +806,87 @@ public class GameFlow : MonoBehaviour
                 wrong += " · ПОДСКАЗКА: " + CurrentHint.ToUpperInvariant();
             ShowMessage(wrong, tutorialWasActive ? 5.0f : 3.0f);
         }
+    }
+
+    Bounds CrateInterior(Transform crate)
+    {
+        // Conservative fallback matching the two collection crates in the scene.
+        Vector3 min = new Vector3(-3.24f, 0.11f, -0.19f);
+        Vector3 max = new Vector3(-1.36f, 0.84f, 0.99f);
+        if (crate != null)
+        {
+            Renderer floor = null;
+            Renderer hay = null;
+            float top = 0.86f;
+            foreach (var r in crate.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name == "CrateFloorIn") floor = r;
+                else if (r.name == "HayBed") hay = r;
+                else if (r.name.StartsWith("Wall"))
+                    top = Mathf.Min(top, r.bounds.max.y - 0.02f);
+            }
+            if (floor != null)
+            {
+                Bounds b = floor.bounds;
+                min.x = b.min.x + 0.02f;
+                max.x = b.max.x - 0.02f;
+                min.z = b.min.z + 0.02f;
+                max.z = b.max.z - 0.02f;
+                min.y = b.max.y;
+            }
+            if (hay != null) min.y = Mathf.Max(min.y, hay.bounds.max.y + 0.002f);
+            max.y = top;
+        }
+        return new Bounds((min + max) * 0.5f, max - min);
+    }
+
+    Bounds FinishedCrateInterior()
+    {
+        return CrateInterior(finishedCrate);
+    }
+
+    void FitBoneInsideCrate(GameBone bone, Transform crate, ref Vector3 position,
+                            Quaternion rotation, ref Vector3 scale)
+    {
+        if (bone == null) return;
+        Bounds room = CrateInterior(crate);
+        const float margin = 0.006f;
+
+        Vector3 oldPos = bone.transform.position;
+        Quaternion oldRot = bone.transform.rotation;
+        Vector3 oldScale = bone.transform.localScale;
+        bone.transform.position = position;
+        bone.transform.rotation = rotation;
+        bone.transform.localScale = scale;
+
+        Bounds b = bone.WorldBounds();
+
+        float fitX = (room.size.x - margin * 2f) / Mathf.Max(0.001f, b.size.x);
+        float fitY = (room.size.y - margin * 2f) / Mathf.Max(0.001f, b.size.y);
+        float fitZ = (room.size.z - margin * 2f) / Mathf.Max(0.001f, b.size.z);
+        float fit = Mathf.Min(1f, Mathf.Min(fitX, Mathf.Min(fitY, fitZ)));
+        if (fit < 1f)
+        {
+            scale *= fit;
+            bone.transform.localScale = scale;
+            b = bone.WorldBounds();
+        }
+
+        Vector3 shift = Vector3.zero;
+        if (b.min.x < room.min.x + margin)
+            shift.x = room.min.x + margin - b.min.x;
+        else if (b.max.x > room.max.x - margin)
+            shift.x = room.max.x - margin - b.max.x;
+        if (b.min.z < room.min.z + margin)
+            shift.z = room.min.z + margin - b.min.z;
+        else if (b.max.z > room.max.z - margin)
+            shift.z = room.max.z - margin - b.max.z;
+        shift.y = room.min.y + margin - b.min.y;
+
+        position += shift;
+        bone.transform.position = oldPos;
+        bone.transform.rotation = oldRot;
+        bone.transform.localScale = oldScale;
     }
 
     // ------------------------------------------------------------- day / final
